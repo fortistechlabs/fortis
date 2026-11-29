@@ -13,6 +13,13 @@ Fortis Wallet (Android). Versions are `versionName (versionCode)`.
   accurate to about an hour. A wallet restored from its seed phrase finds its
   locks again from its history.
 
+## 0.7.16 (42) — 2026-11-29
+
+- Swap reference price now comes from xbt.live instead of the Neoxa exchange
+  (which reported a breach and closed deposits). It is only a guide next to the
+  price you set; it is shown as "not reliable" when xbt.live's data is over two
+  minutes old. Swaps still trade at your own price.
+
 ## 0.7.15 (41) — 2026-11-28
 
 - Add wallet now has two Lightning buttons of their own, "⚡ Create XBT Lightning
