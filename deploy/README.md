@@ -47,8 +47,8 @@ cargo build --release -p fortis-index -p fortis-edge
   --bind 127.0.0.1:8098 \
   --xbt-upstream http://127.0.0.1:8094 \
   --btc-upstream https://blockstream.info/api \
-  --btc-price-url https://neoxa.exchange/api/exchange/ticker/BTC_USDC \
-  --xbt-price-url https://neoxa.exchange/api/exchange/ticker/BTCB2_USDC \
+  --btc-price-url https://mempool.space/api/v1/prices \
+  --xbt-price-url https://xbt.live/api/v1/prices \
   --btc-upstream-rate 5 --btc-haskoin-url https://api.haskoin.com/btc \
   --require-token --trust-forwarded-for \
   --crash-log /var/log/fortis/crashes.ndjson

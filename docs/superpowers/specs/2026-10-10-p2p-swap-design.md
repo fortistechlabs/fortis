@@ -437,3 +437,11 @@ Everything else stands, including Revision 2.
 Separately, ahead of swaps: **Connect hardware wallet** onboarding (scan the
 device's account QR, then one-tap open the matching XBT watch-only wallet) — its
 own short design.
+
+## Revision 3 (2026-11-29): the reference comes from xbt.live
+
+Neoxa reported a breach and closed deposits, so the swap reference price no longer comes from its order book.
+The edge (`swap/xbtlive.rs`) and the phone (`data/XbtLive.kt`) read `GET https://xbt.live/api/price` (`--xbtlive-url`,
+alias `--neoxex-url`) and use `round(price / btcUsd * 1e8)` sat of BTC per XBT. `reference_ok` is true only when the feed's
+own `updated` is at most 120 s old and its `priceSource` does not name Neoxa. The depth, spread, pause and last-trade rules
+above no longer exist (xbt.live has no order book). The reference is still never a gate: swaps trade at the users' limit prices.

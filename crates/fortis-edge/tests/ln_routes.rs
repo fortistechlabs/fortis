@@ -572,7 +572,7 @@ fn vss_proxy_rate_limited_separately_from_swaps() {
             "--swap-db", swap_db.to_str().unwrap(),
             "--network", "regtest",
             "--service-fee-address", REGTEST_FEE_ADDRESS,
-            "--neoxex-url", "http://127.0.0.1:9",
+            "--xbtlive-url", "http://127.0.0.1:9",
         ],
     );
     let swap_book = |tok: &str| {

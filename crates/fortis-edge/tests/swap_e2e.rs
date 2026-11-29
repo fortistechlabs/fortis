@@ -11,7 +11,7 @@
 //! - BTC: a stock Bitcoin Core regtest node (`-txindex=1`) behind an in-test
 //!   Esplora shim ([`EsploraShim`]) over its RPC.
 //!
-//! Price: a stub NeoxEX ([`StubNeoxex`]) with a settable price.
+//! Price: a stub xbt.live ([`StubXbtLive`]) with a settable price.
 //!
 //! The five swap scenarios are opt-in: they are skipped (with a note) unless
 //! both `FORTIS_BITCOIND` (Knots, BLAKE2b) and `FORTIS_BTC_BITCOIND` (Core)
@@ -266,23 +266,21 @@ fn shim_outspend(rpc: &Rpc, txid: &str, vout: u32) -> Result<(u16, String), Stri
 }
 
 // ==========================================================================
-// stub NeoxEX
+// stub xbt.live
 // ==========================================================================
 
-/// Serves `BTCB2_BTC` with a settable price (sat of BTC per XBT): a one-level
-/// book ±0.1% around it, a ticker last at it computed "now", and the pair
-/// listed unpaused.
-struct StubNeoxex {
+/// Serves xbt.live's `/api/price` with a settable BTC price (sat of BTC per XBT), updated "now".
+struct StubXbtLive {
     stub: Stub,
     price: Arc<AtomicU64>,
 }
 
-impl StubNeoxex {
-    fn start(price_sat_per_xbt: u64) -> StubNeoxex {
+impl StubXbtLive {
+    fn start(price_sat_per_xbt: u64) -> StubXbtLive {
         let price = Arc::new(AtomicU64::new(price_sat_per_xbt));
         let p = Arc::clone(&price);
-        let stub = Stub::start(Arc::new(move |_: &Method, url: &str, _: &str| neoxex_reply(p.load(Ordering::SeqCst), url)));
-        StubNeoxex { stub, price }
+        let stub = Stub::start(Arc::new(move |_: &Method, url: &str, _: &str| xbtlive_reply(p.load(Ordering::SeqCst), url)));
+        StubXbtLive { stub, price }
     }
 
     fn set_price(&self, price_sat_per_xbt: u64) {
@@ -294,20 +292,15 @@ impl StubNeoxex {
     }
 }
 
-fn neoxex_reply(price_sat: u64, url: &str) -> (u16, String) {
-    let p = price_sat as f64 / 1e8;
+fn xbtlive_reply(price_sat: u64, url: &str) -> (u16, String) {
     let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+    // xbt.live: USD per XBT over USD per BTC is the BTC price; fix BTC at 100000 USD.
+    let btc_usd = 100_000.0;
     let body = match url.split('?').next().unwrap_or("") {
-        "/api/exchange/orderbook/BTCB2_BTC" => json!({
-            "success": true, "pair": "BTCB2_BTC",
-            "bids": [{ "price": p * 0.999, "quantity": 1000.0 }],
-            "asks": [{ "price": p * 1.001, "quantity": 1000.0 }],
+        "/api/price" => json!({
+            "updated": now_ms, "price": price_sat as f64 / 1e8 * btc_usd, "btcUsd": btc_usd,
+            "priceSource": "NonKYC BTCB2/USDT", "venues": [],
         }),
-        "/api/exchange/ticker/BTCB2_BTC" => json!({
-            "success": true, "pair": "BTCB2_BTC",
-            "ticker": { "lastPrice": p, "computedAt": now_ms },
-        }),
-        "/api/exchange/pairs" => json!({ "success": true, "pairs": [{ "pair": "BTCB2_BTC", "tradingPaused": false }] }),
         _ => return (404, "not found".into()),
     };
     (200, body.to_string())
@@ -327,7 +320,7 @@ struct Edge {
 
 impl Edge {
     /// `fortis-edge --swap` on regtest with a 1 s watchtower tick.
-    fn start(dir: &TempDir, xbt_upstream: Option<&str>, btc_upstream: &str, neoxex: &str, fee_address: &str) -> Edge {
+    fn start(dir: &TempDir, xbt_upstream: Option<&str>, btc_upstream: &str, xbtlive: &str, fee_address: &str) -> Edge {
         let port = free_port();
         let p = |n: &str| dir.path(n).to_string_lossy().into_owned();
         let mut args: Vec<String> = vec![
@@ -340,7 +333,7 @@ impl Edge {
             "--service-fee-address".into(), fee_address.into(),
             "--swap".into(),
             "--swap-db".into(), p("swap-db"),
-            "--neoxex-url".into(), neoxex.into(),
+            "--xbtlive-url".into(), xbtlive.into(),
             "--swap-tick-secs".into(), "1".into(),
             "--workers".into(), "8".into(),
             "--rate-per-min".into(), "60000".into(),
@@ -881,7 +874,7 @@ struct World {
     edge: Edge,
     _index: Svc,
     _shim: EsploraShim,
-    _stub: StubNeoxex,
+    _stub: StubXbtLive,
     knots: Node,
     core: Node,
     fee_spk: ScriptBuf,
@@ -889,7 +882,7 @@ struct World {
 }
 
 /// Both chains, `fortis-index` over Knots, the Esplora shim over Core, the
-/// stub NeoxEX at `price` and `fortis-edge --swap`; `None` (with a note)
+/// stub xbt.live at `price` and `fortis-edge --swap`; `None` (with a note)
 /// unless both node binaries are configured.
 fn world(price: u64) -> Option<World> {
     let (Ok(knots), Ok(core)) = (std::env::var("FORTIS_BITCOIND"), std::env::var("FORTIS_BTC_BITCOIND")) else {
@@ -924,7 +917,7 @@ fn world(price: u64) -> Option<World> {
     wait_up(&agent(), &format!("{idx_url}/"));
 
     let shim = EsploraShim::start(core.rpc());
-    let stub = StubNeoxex::start(price);
+    let stub = StubXbtLive::start(price);
     let fee_key = MasterKey::generate(&[0xfe; 32]).unwrap().1;
     let p = ChainParams::bitcoin_regtest();
     let fee_addr = WalletView::new(p.clone(), fee_key.account_xpub(&p, 0).unwrap()).address_at(0, 0).unwrap();
@@ -1306,14 +1299,14 @@ fn fee_address() -> String {
 
 /// An edge with no reachable chain behind it: enough for quotes and the
 /// negotiation routes.
-fn chainless_edge(dir: &TempDir, stub: &StubNeoxex) -> Edge {
+fn chainless_edge(dir: &TempDir, stub: &StubXbtLive) -> Edge {
     Edge::start(dir, None, "http://127.0.0.1:9", stub.url(), &fee_address())
 }
 
 #[test]
-fn harness_stub_neoxex_price_reaches_the_edge_quote() {
+fn harness_stub_xbtlive_price_reaches_the_edge_quote() {
     let dir = TempDir::new("quote");
-    let stub = StubNeoxex::start(PRICE);
+    let stub = StubXbtLive::start(PRICE);
     let edge = chainless_edge(&dir, &stub);
     let u = User::new("quoter", 1, &edge.url, PRICE);
     let q = u.json("GET", "/swap/quote", None);
@@ -1330,7 +1323,7 @@ fn harness_stub_neoxex_price_reaches_the_edge_quote() {
 #[test]
 fn harness_driver_negotiates_identical_contracts_over_http() {
     let dir = TempDir::new("negotiate");
-    let stub = StubNeoxex::start(PRICE);
+    let stub = StubXbtLive::start(PRICE);
     let edge = chainless_edge(&dir, &stub);
     let mut alice = User::new("alice", 0xa1, &edge.url, PRICE);
     let mut bob = User::new("bob", 0xb0, &edge.url, PRICE);
@@ -1353,7 +1346,7 @@ fn harness_driver_negotiates_identical_contracts_over_http() {
 #[test]
 fn harness_driver_declines_terms_outside_its_limit() {
     let dir = TempDir::new("decline");
-    let stub = StubNeoxex::start(PRICE);
+    let stub = StubXbtLive::start(PRICE);
     let edge = chainless_edge(&dir, &stub);
     let mut alice = User::new("alice", 0xa1, &edge.url, PRICE);
     let mut bob = User::new("bob", 0xb0, &edge.url, PRICE);
@@ -1453,7 +1446,7 @@ fn harness_esplora_shim_over_bitcoin_core() {
 
     // The edge proxies BTC reads to the shim and fee-checks broadcasts.
     let dir = TempDir::new("shim-edge");
-    let stub = StubNeoxex::start(PRICE);
+    let stub = StubXbtLive::start(PRICE);
     let edge = Edge::start(&dir, None, shim.url(), stub.url(), &fee_address());
     let u = User::new("edge-user", 2, &edge.url, PRICE);
     let v = u.json("GET", &format!("/btc/tx/{}", spend.compute_txid()), None);

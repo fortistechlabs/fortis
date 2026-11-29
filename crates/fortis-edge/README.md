@@ -132,10 +132,10 @@ default: every `/swap/*` route then 404s). The edge matches offers, relays
 messages between the two phones, and runs a **watchtower**. It never holds keys or
 coins: each phone funds its own HTLC and signs its own spends.
 
-- **Price.** NeoxEX `BTCB2_BTC`: the depth-weighted mid over the top 0.05 BTC of
-  each side. The edge refuses to quote (`503`) when the spread is over 2%, the
-  data is over 60 s old, the pair is paused, or the mid is over 2% from the last
-  trade. Unit: `price_sat_per_xbt`, the BTC sats paid for 1 XBT.
+- **Price.** xbt.live `/api/price`: USD per XBT over USD per BTC, in BTC sats per
+  XBT (`price_sat_per_xbt`). It is a reference only: `GET /swap/quote` shows it with
+  `reference_ok`, false when the feed is over 120 s old or its source is Neoxa (that
+  exchange reported a breach on 2026-11-29). Swaps trade at the users' own prices.
 - **Commission.** The larger of 0.5% (50 bps) and 400 sat per side, paid on the chain each user sends. It is an
   extra output to the `--service-fee-address` in the HTLC funding transaction.
   HTLC redeems and refunds are exempt from the `/tx` fee check. To qualify,
@@ -187,7 +187,7 @@ Flags:
 | `--swap-db <dir>` | `<home>/fortis-edge-swap-rocksdb` | the swap store |
 | `--swap-fee-bps` | `50` | commission rate per side; the protocol fixes it at 50 (phones reject other terms). The 400 sat minimum is fixed too |
 | `--swap-max-sat` | unset (no maximum) | optional cap on the BTC leg of one swap; the minimum is 2 000 |
-| `--neoxex-url` | `https://neoxa.exchange` | the price source |
+| `--xbtlive-url` (alias `--neoxex-url`) | `https://xbt.live` | the swap reference price source (`/api/price`) |
 
 Two hidden flags exist **for tests only**:
 - `--swap-tick-secs` (default 60) sets the watchtower interval.
@@ -314,7 +314,7 @@ as `X-Swap-Secret`; the secret decides the caller's role.
 
 | | |
 |---|---|
-| `GET /swap/quote` | `{reference_price, reference_ok, best:{xbt_to_btc, btc_to_xbt}, fee_bps, min_btc_sat, max_btc_sat, open:{xbt_to_btc, btc_to_xbt}}`. `max_btc_sat` is `null` without `--swap-max-sat`. `reference_price` is the NeoxEX depth-weighted mid (sat of BTC per XBT), `null` when NeoxEX is down; `reference_ok` says whether it passes the spread, freshness, pause and last-trade checks. It is shown for reference only and never refuses anything. `best` is the lowest open public XBT → BTC price and the highest open public BTC → XBT price (`null` when none) |
+| `GET /swap/quote` | `{reference_price, reference_ok, best:{xbt_to_btc, btc_to_xbt}, fee_bps, min_btc_sat, max_btc_sat, open:{xbt_to_btc, btc_to_xbt}}`. `max_btc_sat` is `null` without `--swap-max-sat`. `reference_price` is the xbt.live price (sat of BTC per XBT), `null` when xbt.live is down; `reference_ok` says whether it passes the freshness and source checks. It is shown for reference only and never refuses anything. `best` is the lowest open public XBT → BTC price and the highest open public BTC → XBT price (`null` when none) |
 | `POST /swap/offers` | `{direction: "xbt_to_btc"\|"btc_to_xbt", amount_sat, price_sat_per_xbt, expires_in?, private?, client_id?}` → the offer view plus `owner_secret` (and a `share_code` if private). At most 10 open offers per install token (`429` past that; a repeat of an existing `client_id` is still answered). `price_sat_per_xbt` (1..=2100000000000000, sat of BTC per 1 XBT; else `400`) is a limit: the least an XBT seller accepts, the most a BTC buyer pays; the amount must be worth at least `min_btc_sat` (and at most `max_btc_sat`, when set) at it. A public offer is matched by limit price at once, with partial fills: it pairs with offers it crosses (seller's price ≤ buyer's), best price first, then oldest, at the resting offer's price; a remainder keeps its price. The watchtower also pairs crossing offers left open together, except two that already cancelled a match together. `429` after three missed deadlines. `client_id` (≤ 64 hex digits) makes the POST idempotent: a repeat with the same token and `client_id` returns the same offer and owner secret, without re-matching |
 | `recovery_tag` | optional on `POST /swap/offers`, `POST /swap/offers/{id}/take` and (in an optional JSON body) `POST /swap/take/{code}`: 64 hex digits, `HMAC(k_rec, swap index)` from the owner's seed. Unique for ever, even after the offer is purged: a tag used before is `409 "this swap index was used before"` (an idempotent replay of the same offer is not a reuse) |
 | `POST /swap/recover` | `{tags: [≤100], claim: bool}` → `{found: [{tag, offer_id, offer_status, direction, match: null \| {id, role, status, terms, xbt_funding, btc_funding}, owner_secret}]}`; unknown tags are left out, and a tag whose offer was purged is answered `offer_status: "purged"` (still used). Of an offer in several matches, the one whose own leg is funded is reported. Only with `claim: true`, when the tag owner's own leg is funded, is its owner secret (offer and match) replaced and the new one returned (the old stops working): a phone restored from its seed takes the swap over. Otherwise `owner_secret` is `null` and nothing changes. The edge keeps only SHA-256 of each tag, never the tag |
@@ -356,7 +356,7 @@ The setup:
 - XBT is a Knots BLAKE2b regtest node behind `fortis-index`.
 - BTC is a stock Bitcoin Core regtest node (`-txindex=1`) behind an in-test
   Esplora shim.
-- A stub NeoxEX serves the price.
+- A stub xbt.live serves the price.
 
 Opt-in: the scenarios run only when both variables are set. The `harness_*`
 tests check the shim (with only `FORTIS_BTC_BITCOIND` set), the stub and the

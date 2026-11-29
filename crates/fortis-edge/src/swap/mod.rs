@@ -19,7 +19,7 @@ macro_rules! swap_event {
 }
 
 pub mod matcher;
-pub mod neoxex;
+pub mod xbtlive;
 pub mod relay;
 pub mod store;
 pub mod watchtower;
@@ -43,7 +43,7 @@ use wallet_core::{Chain, HtlcContract};
 
 use crate::{err, Reply};
 use matcher::{btc_leg_value, xbt_for_btc};
-use neoxex::NeoxEx;
+use xbtlive::XbtLive;
 use watchtower::ChainReader;
 use store::{
     new_id, tag_hash, Direction, Match, MatchStatus, Offer, OfferStatus, Store, WatchJob, WatchKind,
@@ -76,7 +76,7 @@ const MAX_CLIENT_ID: usize = 64;
 
 pub struct Swap {
     store: Arc<Store>,
-    neoxex: NeoxEx,
+    xbtlive: XbtLive,
     fee_bps: u32,
     /// Largest BTC leg of one swap; `None` = no maximum.
     max_btc_sat: Option<u64>,
@@ -140,7 +140,7 @@ impl Drop for PollSlot<'_> {
 impl Swap {
     pub fn new(
         store: Store,
-        neoxex: NeoxEx,
+        xbtlive: XbtLive,
         fee_bps: u32,
         max_btc_sat: Option<u64>,
         network: String,
@@ -149,7 +149,7 @@ impl Swap {
     ) -> Self {
         Swap {
             store: Arc::new(store),
-            neoxex,
+            xbtlive,
             fee_bps,
             max_btc_sat,
             network,
@@ -356,10 +356,10 @@ pub fn route(req: &mut Request, method: &Method, path: &str, token: &str, sw: &S
     }
 }
 
-/// The NeoxEX reference (if any) next to the public book's best prices.
-/// Never fails on NeoxEX: with it down the reference is `null`.
+/// The xbt.live reference (if any) next to the public book's best prices.
+/// Never fails on xbt.live: with it down the reference is `null`.
 fn quote(sw: &Swap) -> Reply {
-    let reference = sw.neoxex.reference();
+    let reference = sw.xbtlive.reference();
     let now = unix_now();
     let book = |d: Direction| -> Vec<u64> {
         sw.store
@@ -1896,15 +1896,13 @@ mod tests {
     use bitcoin::hashes::{sha256, Hash};
     use wallet_core::{network_params, HtlcContract, SwapKey, SwapTerms};
 
-    use super::neoxex::NeoxEx;
+    use super::xbtlive::XbtLive;
     use super::store::Store;
 
-    const BOOK: &str = include_str!("../../tests/fixtures/neoxex/orderbook_ok.json");
-    const TICKER: &str = include_str!("../../tests/fixtures/neoxex/ticker_ok.json");
-    const PAIRS: &str = include_str!("../../tests/fixtures/neoxex/pairs_live.json");
-    /// The ticker fixture's `computedAt`, ms.
-    const COMPUTED_MS: &str = "1791670572294";
-    /// `weighted_mid_of_fixture` in neoxex.rs.
+    const FEED: &str = include_str!("../../tests/fixtures/xbtlive/price_ok.json");
+    /// The feed fixture's `updated`, ms.
+    const UPDATED_MS: &str = "1795982323206";
+    /// `price_is_xbt_usd_over_btc_usd` in xbtlive.rs.
     const PRICE: u64 = 1_008_980;
     /// secp256k1 generator, compressed — any valid pubkey will do.
     const PUBKEY: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
@@ -1920,28 +1918,18 @@ mod tests {
             .as_millis() as u64
     }
 
-    /// Serves the NeoxEX fixtures. `fresh` rewrites the ticker's `computedAt`
-    /// to now at serve time; otherwise the fixture's old timestamp makes it stale.
-    fn neoxex_stub(fresh: bool) -> String {
+    /// Serves the xbt.live fixture. `fresh` rewrites `updated` to now at serve
+    /// time; otherwise the fixture's old timestamp makes it stale.
+    fn xbtlive_stub(fresh: bool) -> String {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let url = format!("http://{}", server.server_addr().to_ip().unwrap());
         thread::spawn(move || {
             for req in server.incoming_requests() {
-                let url = req.url().to_string();
-                let body = if url.ends_with("/orderbook/BTCB2_BTC") {
-                    BOOK.to_string()
-                } else if url.ends_with("/ticker/BTCB2_BTC") {
-                    if fresh {
-                        TICKER.replace(COMPUTED_MS, &unix_ms().to_string())
-                    } else {
-                        TICKER.to_string()
-                    }
-                } else if url.ends_with("/pairs") {
-                    PAIRS.to_string()
-                } else {
+                if !req.url().ends_with("/api/price") {
                     let _ = req.respond(tiny_http::Response::empty(404));
                     continue;
-                };
+                }
+                let body = if fresh { FEED.replace(UPDATED_MS, &unix_ms().to_string()) } else { FEED.to_string() };
                 let _ = req.respond(tiny_http::Response::from_string(body));
             }
         });
@@ -1951,22 +1939,22 @@ mod tests {
     /// A swap service over a fresh store; the store's dir goes when the
     /// returned guard does (an [`Edge`] keeps it for the test's length).
     fn new_swap(fresh: bool) -> (Swap, crate::test_tmp::TempDir) {
-        new_swap_at(neoxex_stub(fresh))
+        new_swap_at(xbtlive_stub(fresh))
     }
 
-    fn new_swap_at(neoxex_url: String) -> (Swap, crate::test_tmp::TempDir) {
-        new_swap_with(neoxex_url, Some(1_000_000))
+    fn new_swap_at(xbtlive_url: String) -> (Swap, crate::test_tmp::TempDir) {
+        new_swap_with(xbtlive_url, Some(1_000_000))
     }
 
     fn new_swap_capped(cap: Option<u64>) -> (Swap, crate::test_tmp::TempDir) {
-        new_swap_with(neoxex_stub(true), cap)
+        new_swap_with(xbtlive_stub(true), cap)
     }
 
-    fn new_swap_with(neoxex_url: String, cap: Option<u64>) -> (Swap, crate::test_tmp::TempDir) {
+    fn new_swap_with(xbtlive_url: String, cap: Option<u64>) -> (Swap, crate::test_tmp::TempDir) {
         let dir = temp_dir("db");
         let sw = Swap::new(
             Store::open(&dir).unwrap(),
-            NeoxEx::new(neoxex_url),
+            XbtLive::new(xbtlive_url),
             50,
             cap,
             "bitcoin".into(),
@@ -2117,19 +2105,19 @@ mod tests {
     }
 
     #[test]
-    fn quote_works_when_neoxex_refuses() {
+    fn quote_works_when_xbtlive_refuses() {
         let e = edge_with(new_swap(false));
         let (s, q) = e.get("/swap/quote", "tok-a", None);
         assert_eq!(s, 200, "{q}");
         assert_eq!(q["reference_ok"], false);
         // Stale, but still a reference.
         assert_eq!(q["reference_price"], PRICE);
-        // Posting doesn't depend on NeoxEX.
+        // Posting doesn't depend on xbt.live.
         assert_eq!(e.offer("tok-a", "btc_to_xbt", 200_000, false).0, 200);
     }
 
     #[test]
-    fn quote_reference_null_when_neoxex_down() {
+    fn quote_reference_null_when_xbtlive_down() {
         // Nothing listens on port 1.
         let e = edge_with(new_swap_at("http://127.0.0.1:1".into()));
         let (s, q) = e.get("/swap/quote", "tok-a", None);

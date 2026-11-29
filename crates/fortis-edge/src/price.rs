@@ -72,6 +72,7 @@ impl PriceCache {
 /// - mempool.space / a mempool instance: `{ "USD": 79465, "EUR": … }`
 /// - Kraken `Ticker`: `{ "error": [], "result": { "<PAIR>": { "c": ["79465.8", …] } } }`
 ///   (`c` = last trade closed: `[price, lot volume]`)
+/// - xbt.live `GET /api/v1/prices`: `{ "time": .., "USD": 225.43, "EUR": .. }` (the mempool shape)
 /// - neoxa.exchange single-ticker: `{ "success": true, "pair": "BTCB2_USDC",
 ///   "ticker": { "lastPrice": 170.9, … } }` (`GET /api/exchange/ticker/:pair`,
 ///   public, no auth — quoted in USDC, which we treat as USD)

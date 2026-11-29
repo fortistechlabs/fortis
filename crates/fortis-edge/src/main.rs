@@ -358,9 +358,9 @@ struct Args {
     /// Largest BTC leg of one swap, satoshis. Unset = no maximum.
     #[arg(long)]
     swap_max_sat: Option<u64>,
-    /// NeoxEX base URL, the swap price source.
-    #[arg(long, default_value = "https://neoxa.exchange")]
-    neoxex_url: String,
+    /// xbt.live base URL, the swap reference price source.
+    #[arg(long, default_value = "https://xbt.live", alias = "neoxex-url")]
+    xbtlive_url: String,
     /// Test only: seconds between swap watchtower passes (default 60).
     #[arg(long, default_value_t = swap::watchtower::TICK.as_secs(), hide = true)]
     swap_tick_secs: u64,
@@ -878,10 +878,10 @@ fn run() -> Result<()> {
         "  swaps          {}",
         if state.swap.is_some() {
             format!(
-                "enabled ({}, max {}, neoxex {})",
+                "enabled ({}, max {}, xbt.live {})",
                 swap_db_dir(&args).display(),
                 args.swap_max_sat.map_or("none".to_string(), |m| format!("{m} sat")),
-                args.neoxex_url
+                args.xbtlive_url
             )
         } else {
             "(disabled)".into()
@@ -1011,7 +1011,7 @@ fn build_swap(args: &Args, token_key: &[u8]) -> Result<swap::Swap> {
     let store = swap::store::Store::open(&swap_db_dir(args))?;
     Ok(swap::Swap::new(
         store,
-        swap::neoxex::NeoxEx::new(args.neoxex_url.clone()),
+        swap::xbtlive::XbtLive::new(args.xbtlive_url.clone()),
         args.swap_fee_bps,
         args.swap_max_sat,
         network.to_string(),
