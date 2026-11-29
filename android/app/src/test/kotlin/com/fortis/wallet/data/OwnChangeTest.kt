@@ -4,8 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import uniffi.wallet_ffi.WalletUtxo
 
-/** Your own change from a send you made is yours at once: it counts in the balance and can be spent
- *  before the send confirms. Money other people sent you does not, until it is in a block. */
+/** Your own change from a send you made is yours at once and counts in the balance, but nothing spends it
+ *  until it is in a block. Money other people sent you does not count until then. */
 class OwnChangeTest {
     private fun utxo(id: String, sat: Long, conf: UInt, change: Boolean) = WalletUtxo(
         txid = id, vout = 0u, valueSat = sat.toULong(), scriptPubkeyHex = "00", confirmations = conf,
@@ -31,14 +31,26 @@ class OwnChangeTest {
     }
 
     @Test
-    fun ownPendingChangeCanBeSpentButIncomingCannot() {
-        assertEquals(listOf("a", "b"), spendableCoins(all, 1u).map { it.txid })
-        assertEquals("a wallet asking for more confirmations still gets only those", listOf("a"), spendableCoins(all, 2u).map { it.txid })
+    fun nothingSpendsAnUnconfirmedCoin() {
+        // Send, a lock's funding, swaps, the swap fee reserve and a move to Lightning all ask for confirmed
+        // coins: own pending change and money from others are both left out.
+        assertEquals(listOf("a"), confirmedCoins(all, 1u).map { it.txid })
+        assertEquals(listOf("a"), confirmedCoins(all, 3u).map { it.txid })
+        assertEquals(emptyList<String>(), confirmedCoins(listOf(ownChangePending, incomingPending), 1u).map { it.txid })
     }
 
     @Test
-    fun nothingConfirmedAndOnlyChangePendingStillSpends() {
-        assertEquals(listOf("b"), spendableCoins(listOf(ownChangePending), 1u).map { it.txid })
-        assertEquals(19_656L, balancesOf(listOf(ownChangePending)).confirmedSat)
+    fun theBalanceKnowsHowMuchOfItIsOwnPendingChange() {
+        val b = balancesOf(all)
+        assertEquals(19_656L, b.ownPendingSat)
+        assertEquals("what swaps and a move to Lightning can build on", 5_000L, b.settledSat)
+        assertEquals(0L, balancesOf(listOf(confirmed)).ownPendingSat)
+    }
+
+    @Test
+    fun theOverviewKeepsASettledFigureForSwaps() {
+        val o = com.fortis.wallet.OverviewBalances().with("w", balancesOf(all))
+        assertEquals(5_000L + 19_656L, o.confirmed["w"])
+        assertEquals(5_000L, o.settled["w"])
     }
 }

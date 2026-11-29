@@ -40,6 +40,10 @@ interface ChainWatch {
      *  `null` when the chain's server can't say. */
     suspend fun medianTime(chain: String): Long? = null
 
+    /** The block times (unix seconds) of the chain's last 11 blocks, newest first: what its clock is the median of.
+     *  `null` when the chain's server can't say. */
+    suspend fun blockTimes(chain: String): List<Long>? = null
+
     /** The raw hex of a transaction, if the server has it. */
     suspend fun txHex(chain: String, txid: String): String? = null
 }
@@ -158,6 +162,14 @@ class EdgeChainWatch(
         require(chain == "btc" || chain == "xbt") { "unknown chain $chain" }
         val tip = get("/$chain/blocks")?.let(::JSONArray)?.optJSONObject(0) ?: return null
         return tip.optLong("mediantime", 0L).takeIf { it > 0 }
+    }
+
+    override suspend fun blockTimes(chain: String): List<Long>? {
+        require(chain == "btc" || chain == "xbt") { "unknown chain $chain" }
+        val blocks = get("/$chain/blocks")?.let(::JSONArray) ?: return null
+        // The servers list the newest 10 blocks, so the count is over those (at most 11 are ever needed).
+        val times = (0 until minOf(11, blocks.length())).map { blocks.optJSONObject(it)?.optLong("timestamp", 0L) ?: 0L }
+        return times.takeIf { it.isNotEmpty() && it.all { t -> t > 0 } }
     }
 
     override suspend fun txHex(chain: String, txid: String): String? {

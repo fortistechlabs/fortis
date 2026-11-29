@@ -56,6 +56,9 @@ class LockEngine(
 ) {
     suspend fun medianTime(chainName: String): Long? = chain.medianTime(chainName)
 
+    /** The chain's last 11 block times, newest first, or null. */
+    suspend fun blockTimes(chainName: String): List<Long>? = chain.blockTimes(chainName)
+
     /** Locks [amountSat] for [n] [unit]s from now. */
     suspend fun create(w: LockWallet, unit: LockUnit, n: Long, amountSat: Long): LockRecord {
         lockProblem(unit, n, amountSat, w.availableSat())?.let { throw LockRefused(it, it.name) }

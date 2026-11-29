@@ -196,4 +196,88 @@ class LockLogicTest {
         LockStore(blob).setAutoUnlock(true)
         assertTrue(LockStore(blob).autoUnlock())
     }
+
+    // The chain's clock is the median of its last 11 block times, so a lock opens once 6 of them are at or after the
+    // unlock time. Block N of 6 is how many are.
+    @Test
+    fun blocksTowardOpeningCountsTheRecentBlocksAtOrAfterTheUnlockTime() {
+        val t = 1_000L
+        // newest first
+        assertEquals(0, blocksTowardOpen(List(11) { 900L }, t))
+        assertEquals(1, blocksTowardOpen(listOf(1_000L) + List(10) { 900L }, t))
+        assertEquals("at the unlock time counts", 1, blocksTowardOpen(listOf(1_000L, 999L), t))
+        assertEquals(3, blocksTowardOpen(listOf(1_300L, 1_200L, 1_100L) + List(8) { 900L }, t))
+        assertEquals("capped at 6", 6, blocksTowardOpen(List(11) { 2_000L }, t))
+    }
+
+    @Test
+    fun blocksTowardOpeningOnlyLooksAtTheLast11() {
+        val t = 1_000L
+        assertEquals("older blocks do not count", 0, blocksTowardOpen(List(11) { 900L } + List(5) { 2_000L }, t))
+    }
+
+    @Test
+    fun theLockOpensExactlyWhenTheCountReachesSix() {
+        val t = 1_000L
+        val five = List(5) { 1_100L } + List(6) { 900L }
+        val six = List(6) { 1_100L } + List(5) { 900L }
+        assertEquals(5, blocksTowardOpen(five, t))
+        assertEquals(6, blocksTowardOpen(six, t))
+        // the same median rule the chain uses: sorted, the middle of 11
+        assertEquals(false, five.sorted()[5] >= t)
+        assertEquals(true, six.sorted()[5] >= t)
+    }
+
+    // With coins chosen, the lock takes them all: the amount is what they add up to less this fee reserve.
+    @Test
+    fun lockFeeReserveGrowsWithTheCoinsAndTheFeerate() {
+        val one = lockFeeReserve(1, 10, "xbt")
+        assertEquals("10 sat/vB over 1 input, the lock, the marker and a change output", 10 * (11 + 68 + 43 + 19 + 31), one)
+        assertEquals(10 * 68, lockFeeReserve(2, 10, "xbt") - one)
+        assertEquals("BTC carries a 100-byte marker", 10 * (111 - 19), lockFeeReserve(1, 10, "btc") - one)
+    }
+
+    @Test
+    fun lockAmountFromChosenCoinsNeverGoesBelowZero() {
+        assertEquals(100_000L - lockFeeReserve(1, 2, "xbt"), lockAmountFromCoins(100_000, 1, 2, "xbt"))
+        assertEquals(0L, lockAmountFromCoins(100, 1, 50, "xbt"))
+    }
+
+    // A lock's error is always plain words: a server's raw JSON is never shown.
+    @Test
+    fun aServerJsonErrorBecomesPlainWords() {
+        assertEquals(LockErrorKind.SERVICE_FEE, lockErrorKind("""{"error":"transaction must pay the service fee: at least 400 sat to bc1qv747"}"""))
+        assertEquals(LockErrorKind.SERVICE_FEE, lockErrorKind("HTTP 402: transaction must pay the service fee"))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind("""{"error":"something the server said"}"""))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind("""{"x":1}"""))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind(null))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind(""))
+    }
+
+    @Test
+    fun anOrdinaryShortMessageIsKept() {
+        assertEquals(LockErrorKind.AS_IS, lockErrorKind("fee too high"))
+        assertEquals(LockErrorKind.AS_IS, lockErrorKind("no fee estimate"))
+    }
+
+    // The funding pays the same service fee as a Send (the server refuses a broadcast that does not).
+    @Test
+    fun serviceFeeIsThePercentageClampedToTheFloorAndCap() {
+        assertEquals(400L, serviceFeeSat(20_000, 50, 400, 0)) // 0.5% = 100, floor 400
+        assertEquals(1_000L, serviceFeeSat(200_000, 50, 400, 0)) // 0.5% of 200k
+        assertEquals(600L, serviceFeeSat(200_000, 50, 400, 600)) // capped
+        assertEquals(0L, serviceFeeSat(20_000, 0, 0, 0)) // no pricing
+        assertEquals(10_000L, serviceFeeSat(100_000, 5_000, 0, 0)) // 10% ceiling on the percentage
+    }
+
+    @Test
+    fun theLockedAmountFromChosenCoinsLeavesRoomForBothFees() {
+        val total = 100_000L
+        val a = lockAmountFromCoins(total, 1, 2, "xbt", 50, 400, 0)
+        val spent = a + serviceFeeSat(a, 50, 400, 0) + lockFeeReserve(1, 2, "xbt", true)
+        assertEquals("never more than the coins hold", true, spent <= total)
+        assertEquals("and no more than a sat short", true, total - spent < 2)
+        assertEquals("without pricing it is as before", total - lockFeeReserve(1, 2, "xbt"), lockAmountFromCoins(total, 1, 2, "xbt"))
+        assertEquals(0L, lockAmountFromCoins(300, 1, 10, "xbt", 50, 400, 0))
+    }
 }

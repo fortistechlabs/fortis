@@ -3,6 +3,7 @@ package com.fortis.wallet.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,11 +78,21 @@ internal fun TimelockTab(vm: WalletViewModel) {
     var picking by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     var understood by remember { mutableStateOf(false) }
-    val amountSat = amountToSat(amount, amountInSat)
+    // Chosen coins decide the amount: the lock takes them all, less a fee reserve (the rest comes back as change).
+    val lockedAmount: Long? = if (vm.coinsLocked) {
+        val rate = vm.feerates[6] ?: 2L
+        val pr = vm.status?.pricing
+        com.fortis.wallet.lock.lockAmountFromCoins(
+            vm.coinChoiceSat ?: 0L, vm.coinChoice?.size ?: 0, rate, vm.config?.chain ?: "xbt",
+            pr?.bps?.toInt() ?: 0, pr?.floorSat?.toLong() ?: 0L, pr?.capSat?.toLong() ?: 0L,
+        )
+    } else null
+    val amountSat = lockedAmount ?: amountToSat(amount, amountInSat)
     val n = count.trim().toLongOrNull()
-    val available = vm.balances?.confirmedSat ?: 0L
+    val available = vm.coinChoiceSat ?: vm.balances?.settledSat ?: 0L
 
     LaunchedEffect(vm.selectedId) {
+        vm.clearTimelockError()
         vm.loadTimelockAuto()
         while (true) {
             vm.refreshTimelocks()
@@ -89,12 +100,32 @@ internal fun TimelockTab(vm: WalletViewModel) {
         }
     }
 
+    // Locks still to come (waiting, ready, or opening) sit at the top; finished ones go to the history at the bottom.
+    val done = vm.timelocks.filter { stateOf(it, vm.timelockMedian) == LockState.UNLOCKED }
+    val active = vm.timelocks.filterNot { stateOf(it, vm.timelockMedian) == LockState.UNLOCKED }
+    if (active.isNotEmpty()) {
+        GlassCard {
+            Text(stringResource(R.string.timelock_list), color = Fx.text, fontWeight = FontWeight.SemiBold)
+            active.forEach { LockRow(vm, it, coin) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(vm.timelockAuto, { vm.changeTimelockAuto(it) })
+                Text(stringResource(R.string.timelock_auto), color = Fx.text)
+            }
+            Text(stringResource(R.string.timelock_auto_note), style = FxType.meta, color = Fx.textFaint)
+        }
+        androidx.compose.material3.HorizontalDivider(color = Fx.control, modifier = Modifier.padding(vertical = Fx.s2))
+    }
+
     GlassCard {
         Text(stringResource(R.string.timelock_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.timelock_intro), style = FxType.meta, color = Fx.textDim)
 
+        // The coins chosen decide the amount, so they come first.
+        CoinChooser(vm)
         Text(caps(stringResource(R.string.field_amount)), style = FxType.label)
-        Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2), verticalAlignment = Alignment.Top) {
+        if (lockedAmount != null) {
+            Text(stringResource(R.string.coin_amount_fixed, fmtCoin(lockedAmount) + " " + coin), color = Fx.text)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2), verticalAlignment = Alignment.Top) {
             Field(
                 amount, { amount = it }, null,
                 keyboardType = if (amountInSat) KeyboardType.Number else KeyboardType.Decimal,
@@ -125,12 +156,13 @@ internal fun TimelockTab(vm: WalletViewModel) {
             u != null -> n?.let { lockProblem(u, it, amountSat, available) }
             else -> dateSec?.let { lockProblemAt(it, now, amountSat, available) }
         }
-        val typed = amount.isNotBlank() && (if (u != null) count.isNotBlank() else dateSec != null)
+        val typed = (lockedAmount != null || amount.isNotBlank()) && (if (u != null) count.isNotBlank() else dateSec != null)
         if (typed && problem != null) ValidationText(problemText(problem))
         if (amountSat != null && target != null && problem == null) {
             Text(stringResource(R.string.timelock_opens, whenText(target)), style = FxType.fiatSmall)
         }
-        vm.timelockError?.let { ValidationText(it) }
+        // Under the button that threw it: this is the lock form's Review.
+        if (vm.timelockErrorId == null) vm.timelockError?.let { ValidationText(it) }
         PrimaryButton(
             stringResource(R.string.timelock_review), Modifier.fillMaxWidth(),
             enabled = amountSat != null && (if (u != null) n != null else dateSec != null) && problem == null, working = vm.timelockBusy,
@@ -149,6 +181,11 @@ internal fun TimelockTab(vm: WalletViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Fx.s2)) {
                     Text(stringResource(R.string.timelock_confirm_body, fmtCoin(amountSat), coin, opens), color = Fx.text)
+                    // The same service fee a Send pays, added on top of the locked amount.
+                    vm.status?.pricing?.let { pr ->
+                        val fee = com.fortis.wallet.lock.serviceFeeSat(amountSat, pr.bps.toInt(), pr.floorSat.toLong(), pr.capSat.toLong())
+                        if (fee > 0) Text(stringResource(R.string.timelock_service_fee, fmtCoin(fee), coin), style = FxType.meta, color = Fx.textDim)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(understood, { understood = it })
                         Text(stringResource(R.string.timelock_understood), color = Fx.text)
@@ -169,15 +206,12 @@ internal fun TimelockTab(vm: WalletViewModel) {
         )
     }
 
-    if (vm.timelocks.isNotEmpty()) {
+    // Finished locks: the value and the transactions, nothing more.
+    if (done.isNotEmpty()) {
+        androidx.compose.material3.HorizontalDivider(color = Fx.control, modifier = Modifier.padding(vertical = Fx.s2))
         GlassCard {
-            Text(stringResource(R.string.timelock_list), color = Fx.text, fontWeight = FontWeight.SemiBold)
-            vm.timelocks.forEach { LockRow(vm, it, coin) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(vm.timelockAuto, { vm.changeTimelockAuto(it) })
-                Text(stringResource(R.string.timelock_auto), color = Fx.text)
-            }
-            Text(stringResource(R.string.timelock_auto_note), style = FxType.meta, color = Fx.textFaint)
+            Text(stringResource(R.string.timelock_history), color = Fx.text, fontWeight = FontWeight.SemiBold)
+            done.forEach { LockRow(vm, it, coin) }
         }
     }
 }
@@ -263,8 +297,25 @@ private fun LockRow(vm: WalletViewModel, r: LockRecord, coin: String) {
             },
             style = FxType.meta, color = if (state == LockState.READY) Fx.good else Fx.textDim,
         )
+        // The transactions on the chain: tap to open one in the explorer, long-press to copy its id.
+        val network = vm.config?.network ?: "mainnet"
+        TxLink(stringResource(R.string.timelock_tx_funding), r.txid, r.chain, network)
+        r.unlockTxid?.let { TxLink(stringResource(R.string.timelock_tx_unlock), it, r.chain, network) }
+        // From the unlock time on: how many of the 6 blocks it needs have arrived (0 until the first one does).
+        if (state == LockState.LOCKED && System.currentTimeMillis() / 1000 >= r.locktimeSec) {
+            val times = vm.timelockBlockTimes
+            val n = times?.let { com.fortis.wallet.lock.blocksTowardOpen(it, r.locktimeSec) } ?: 0
+            val total = com.fortis.wallet.lock.BLOCKS_TO_OPEN
+            if (n >= 1) {
+                Text(stringResource(R.string.timelock_blocks, n, total, total - n), style = FxType.meta, color = Fx.signal)
+            } else if (times != null) {
+                Text(stringResource(R.string.timelock_blocks_none, whenText(times.first()), total), style = FxType.meta, color = Fx.signal)
+            }
+        }
         if (state == LockState.READY) {
             PrimaryButton(stringResource(R.string.timelock_unlock), Modifier.fillMaxWidth(), working = vm.timelockBusy) { vm.unlockTimelock(r.id) }
+            // Under the button that threw it.
+            if (vm.timelockErrorId == r.id) vm.timelockError?.let { ValidationText(it) }
         }
         if (state != LockState.UNLOCKED) BackupButton(vm, r)
     }
@@ -323,5 +374,23 @@ private fun BackupButton(vm: WalletViewModel, r: LockRecord) {
             },
             confirmButton = {},
         )
+    }
+}
+
+/** One transaction of a lock: its label and a shortened id. Tap opens it in the block explorer; long-press copies the id. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun TxLink(label: String, txid: String, chain: String, network: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val url = explorerTxUrl(chain, network, txid)
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(
+            onClick = { if (url != null) openInBrowser(ctx, url) else copyToClipboard(ctx, "transaction id", txid) },
+            onLongClick = { copyToClipboard(ctx, "transaction id", txid) },
+        ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = FxType.meta, color = Fx.textDim)
+        Text(txid.take(10) + "\u2026", style = FxType.meta.copy(fontFamily = com.fortis.wallet.ui.theme.Mono), color = if (url != null) Fx.signal else Fx.text)
     }
 }

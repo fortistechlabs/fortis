@@ -25,6 +25,7 @@
     <locale android:name="fil" />
     <locale android:name="fr" />
     <locale android:name="fr-CA" />
+    <locale android:name="ga" />
     <locale android:name="gl" />
     <locale android:name="gu" />
     <locale android:name="he" />

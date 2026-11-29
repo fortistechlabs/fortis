@@ -678,8 +678,8 @@ class EsploraBackend(
         return balances() to history(count)
     }
 
-    override suspend fun utxos(minConf: UInt): List<WalletUtxo> =
-        spendableCoins(scan(force = true), minConf)
+    /** Confirmed coins only: nothing spends a coin that is not in a block. */
+    override suspend fun utxos(minConf: UInt): List<WalletUtxo> = confirmedCoins(scan(force = true), minConf)
 
     private var prices: Map<String, Double>? = null
     private var pricesAt = 0L
@@ -782,8 +782,8 @@ internal fun unlistedSat(r: JSONObject, asked: Set<String>): Long {
 
 /**
  * Change from a send you made, still waiting for its first block, is yours at once: you signed the
- * transaction it comes from and only your own wallet makes change addresses. It counts in the balance and
- * can be spent before that send confirms. Money other people sent you is not counted until it is in a block.
+ * transaction it comes from and only your own wallet makes change addresses. It counts in the balance, but
+ * it is not spent until that send is in a block. Money other people sent you is not counted until then.
  */
 internal fun isOwnPendingChange(u: WalletUtxo): Boolean = u.isChange && u.confirmations < 1u
 
@@ -792,9 +792,8 @@ internal fun balancesOf(u: List<WalletUtxo>, serverDegraded: Boolean = false, un
     confirmedSat = u.filter { it.confirmations >= 1u || isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() } + unlistedSat,
     pendingSat = u.filter { it.confirmations < 1u && !isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() },
     serverDegraded = serverDegraded,
+    ownPendingSat = u.filter { isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() },
 )
 
-/** The coins a payment may spend: those with [minConf] confirmations, and (when a confirmation is asked
- *  for at all) your own pending change, which is as good as confirmed. */
-internal fun spendableCoins(u: List<WalletUtxo>, minConf: UInt): List<WalletUtxo> =
-    u.filter { it.confirmations >= minConf || (minConf == 1u && isOwnPendingChange(it)) }
+/** Coins with at least [minConf] confirmations, nothing else (not your own pending change either). */
+internal fun confirmedCoins(u: List<WalletUtxo>, minConf: UInt): List<WalletUtxo> = u.filter { it.confirmations >= minConf }

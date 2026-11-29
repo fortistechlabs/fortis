@@ -653,7 +653,7 @@ fun SwapListScreen(vm: WalletViewModel) {
         onOpen = vm::openSwap,
         onBack = vm::swapBack,
         book = vm.book,
-        funds = { e -> fundsFor(e, vm.seedWallets, vm.walletBalances, vm.swapFeeReserves, minBtc) },
+        funds = { e -> fundsFor(e, vm.seedWallets, vm.swapBalances, vm.swapFeeReserves, minBtc) },
         refPrice = vm.swapReference?.priceSatPerXbt ?: vm.swapQuote?.referencePrice,
         onPick = vm::openTakeListed,
     )
@@ -773,10 +773,19 @@ internal fun SwapAmount(
     /** Non-null: the amount is typed in sat (true) or the coin (false), with a picker to switch. */
     inSat: Boolean? = null,
     onUnit: (Boolean) -> Unit = {},
+    /** Coin control: coins are chosen, so they decide the amount; it is shown, not typed. */
+    locked: Boolean = false,
+    /** Max was chosen: that spends all coins, so coin control goes off. */
+    onMax: () -> Unit = {},
 ) {
     val sat = inSat == true
     // The slider and Min / Max write the amount in the unit being typed.
     val show: (Long) -> String = { v -> if (sat) v.toString() else fmtCoin(v) }
+    if (locked && maxSat != null) {
+        LaunchedEffect(maxSat, sat) { onAmount(show(maxSat)) }
+        Text(stringResource(R.string.coin_amount_fixed, coin(maxSat, chain)), color = Fx.text)
+        return
+    }
     if (inSat == null) {
         Field(amount, onAmount, stringResource(R.string.swap_amount, unit(chain)), keyboardType = KeyboardType.Decimal)
     } else {
@@ -815,7 +824,7 @@ internal fun SwapAmount(
                 Text(
                     stringResource(R.string.swap_amount_max), style = FxType.meta, color = Fx.textFaint,
                     modifier = Modifier.align(Alignment.BottomEnd)
-                        .clickable { onAmount(show(maxSat)) }.padding(vertical = Fx.s1),
+                        .clickable { onMax(); onAmount(show(maxSat)) }.padding(vertical = Fx.s1),
                 )
                 val track = maxWidth - SLIDER_THUMB_INSET * 2
                 SLIDER_MARKS.forEach { f ->
@@ -853,7 +862,7 @@ fun TakeOfferScreen(vm: WalletViewModel, entry: BookEntry) {
     TakeOfferContent(
         entry = entry,
         wallets = vm.seedWallets,
-        balances = vm.walletBalances,
+        balances = vm.swapBalances,
         feeReserves = vm.swapFeeReserves,
         minBtcSat = vm.swapQuote?.minBtcSat ?: 0L,
         busy = vm.swapBusy,
@@ -863,6 +872,10 @@ fun TakeOfferScreen(vm: WalletViewModel, entry: BookEntry) {
             vm.takeListed(entry, from, to, sat)
         },
         onBack = vm::swapBack,
+        coinChooser = { w -> CoinChooser(vm, w.id, w.chain) },
+        chosenSat = vm.coinChoiceSat,
+        coinsLocked = vm.coinsLocked,
+        onMax = vm::clearCoinControl,
     )
 }
 
@@ -877,6 +890,11 @@ internal fun TakeOfferContent(
     error: String?,
     onTake: (fromId: String, toId: String, amountSat: Long) -> Unit,
     onBack: () -> Unit,
+    /** Coin control: the "Choose coins" box for the paying wallet, and the total of the coins ticked (null: not choosing). */
+    coinChooser: @Composable (WalletConfig) -> Unit = {},
+    chosenSat: Long? = null,
+    coinsLocked: Boolean = false,
+    onMax: () -> Unit = {},
 ) = SwapColumn {
     val send = takerSendChain(entry)
     val receive = other(send)
@@ -903,13 +921,16 @@ internal fun TakeOfferContent(
     }
     WalletPicker(stringResource(R.string.swap_from), froms, from, balances) { fromId = it.id }
     WalletPicker(stringResource(R.string.swap_to), tos, to, balances) { toId = it.id }
-    val walletMax = balances[from.id]?.let { b -> feeReserves[from.id]?.let { maxSwapSat(b, it) } }
+    // The coins chosen decide the amount, so they come first.
+    coinChooser(from)
+    val walletMax = (chosenSat ?: balances[from.id])?.let { b -> feeReserves[from.id]?.let { maxSwapSat(b, it) } }
     val maxSat = walletMax?.let { minOf(it, takerNeedSat(entry)) }
     val cappedByOffer = walletMax != null && takerNeedSat(entry) <= walletMax
     SwapAmount(
         amount, { amount = it }, send, maxSat,
         hint = if (cappedByOffer) R.string.swap_help_slider_offer else R.string.swap_help_slider,
         minSat = minSendSat(minBtcSat, send, price),
+        locked = coinsLocked, onMax = onMax,
     )
     val sat = amountToSat(amount, sat = false)?.takeIf { it > 0 }
     if (sat != null && sat < takerNeedSat(entry)) {
@@ -986,7 +1007,7 @@ fun NewSwapScreen(vm: WalletViewModel) {
     val ctx = LocalContext.current
     NewSwapContent(
         wallets = vm.seedWallets,
-        balances = vm.walletBalances,
+        balances = vm.swapBalances,
         quote = vm.swapQuote,
         ownReference = vm.swapReference,
         busy = vm.swapBusy,
@@ -998,6 +1019,9 @@ fun NewSwapScreen(vm: WalletViewModel) {
         onBack = vm::swapBack,
         feeReserves = vm.swapFeeReserves,
         onFrom = { vm.loadSwapFeeReserve(it) },
+        coinChooser = { w -> CoinChooser(vm, w.id, w.chain) },
+        chosenSat = vm.coinChoiceSat,        coinsLocked = vm.coinsLocked,
+        onMax = vm::clearCoinControl,
     )
 }
 
@@ -1014,6 +1038,11 @@ internal fun NewSwapContent(
     initialAmount: String = "",
     feeReserves: Map<String, Long> = emptyMap(),
     onFrom: (walletId: String) -> Unit = {},
+    /** Coin control: the "Choose coins" box for the paying wallet, and the total of the coins ticked (null: not choosing). */
+    coinChooser: @Composable (WalletConfig) -> Unit = {},
+    chosenSat: Long? = null,
+    coinsLocked: Boolean = false,
+    onMax: () -> Unit = {},
 ) = SwapColumn {
     var fromId by remember { mutableStateOf(wallets.firstOrNull()?.id) }
     val from = wallets.firstOrNull { it.id == fromId } ?: wallets.firstOrNull()
@@ -1045,14 +1074,17 @@ internal fun NewSwapContent(
         Help(R.string.swap_help_to)
     }
     LaunchedEffect(from.id) { onFrom(from.id) }
+    // The coins chosen decide the amount, so they come first.
+    coinChooser(from)
     // The most this wallet can swap once the commission and network fee are paid;
     // null until its balance and the fee estimate are known.
-    val maxSat = balances[from.id]?.let { b -> feeReserves[from.id]?.let { maxSwapSat(b, it) } }
+    val maxSat = (chosenSat ?: balances[from.id])?.let { b -> feeReserves[from.id]?.let { maxSwapSat(b, it) } }
     // "Min" needs the price for an XBT send: the one typed, else the suggestion
     val minPrice = parsePrice(priceText) ?: defaultPrice(quote, ownReference, from.chain) ?: 0L
     SwapAmount(
         amount, { amount = it }, from.chain, maxSat,
         minSat = quote?.let { minSendSat(it.minBtcSat, from.chain, minPrice) },
+        locked = coinsLocked, onMax = onMax,
     )
     Help(R.string.swap_help_amount)
     LaunchedEffect(quote, ownReference, from.chain) {
@@ -1149,7 +1181,7 @@ fun TakeCodeScreen(vm: WalletViewModel) {
     TakeCodeContent(
         preview = vm.takePreview,
         wallets = vm.seedWallets,
-        balances = vm.walletBalances,
+        balances = vm.swapBalances,
         busy = vm.swapBusy,
         error = vm.error,
         onLookUp = vm::takeCode,
@@ -1159,6 +1191,7 @@ fun TakeCodeScreen(vm: WalletViewModel) {
         },
         onDecline = vm::swapBack,
         onBack = vm::swapBack,
+        coinChooser = { w -> CoinChooser(vm, w.id, w.chain) },
     )
 }
 
@@ -1173,6 +1206,8 @@ internal fun TakeCodeContent(
     onAccept: (fromId: String, toId: String) -> Unit,
     onDecline: () -> Unit,
     onBack: () -> Unit,
+    /** Coin control: the "Choose coins" box for the paying wallet. */
+    coinChooser: @Composable (WalletConfig) -> Unit = {},
 ) = SwapColumn {
     SwapTitle(stringResource(R.string.swap_take_code))
     if (preview == null) {
@@ -1237,6 +1272,7 @@ internal fun TakeCodeContent(
     } else {
         WalletPicker(stringResource(R.string.swap_from), froms, from, balances) { fromId = it.id }
         WalletPicker(stringResource(R.string.swap_to), tos, to, balances) { toId = it.id }
+        coinChooser(from)
     }
     Text(
         if (left > 0) stringResource(R.string.swap_accept_within, SwapNotifications.formatDeadline(left))

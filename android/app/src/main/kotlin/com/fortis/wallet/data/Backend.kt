@@ -26,7 +26,17 @@ data class ChainStatus(
  *  live, 2026-09-28, that not distinguishing the server's own signal caused
  *  a stale/partial balance to get remembered as "last known" and shown on
  *  the next cold open. */
-data class Balances(val confirmedSat: Long, val pendingSat: Long, val serverDegraded: Boolean = false)
+data class Balances(
+    val confirmedSat: Long,
+    val pendingSat: Long,
+    val serverDegraded: Boolean = false,
+    /** Of [confirmedSat]: your own change from a send still waiting for its first block. It is shown in
+     *  the balance but never spent: nothing builds on a coin until it is in a block. */
+    val ownPendingSat: Long = 0,
+) {
+    /** The coins that are in a block: all that can be spent. */
+    val settledSat: Long get() = (confirmedSat - ownPendingSat).coerceAtLeast(0L)
+}
 
 data class HistoryEntry(
     val txid: String,
@@ -48,7 +58,10 @@ interface Backend {
     val label: String
     suspend fun status(): ChainStatus
     suspend fun balances(): Balances
+    /** Coins with at least [minConf] confirmations. Every spend (Send, a lock's funding, swaps, the swap
+     *  fee reserve, a move to Lightning) builds on these: coins in a block, never unconfirmed ones. */
     suspend fun utxos(minConf: UInt): List<WalletUtxo>
+
     suspend fun feerateSatVb(confTarget: Int): ULong
     suspend fun history(count: Int): List<HistoryEntry>
     suspend fun broadcast(rawHex: String): String

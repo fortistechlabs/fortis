@@ -86,6 +86,9 @@ data class SwapRecord(
     /** Fundings the node definitively rejected (inputs spent); still checked on
      *  chain in case one lands after all. */
     val rejectedFundings: List<String> = emptyList(),
+    /** Coin control: the coins ([com.fortis.wallet.wallet.coinKey]s) the user chose to fund this swap from,
+     *  or null for "the wallet picks". Saved with the swap because it funds later, in the background. */
+    val fundingCoins: List<String>? = null,
     /** A private offer's share code, shown (with its QR) until it is taken. */
     val shareCode: String? = null,
     /** Unix seconds the swap was created on this phone; orders the swap list. */
@@ -132,6 +135,7 @@ data class SwapRecord(
         pendingFundingTxid?.let { put("pending_funding_txid", it) }
         pendingFundingHex?.let { put("pending_funding_hex", it) }
         if (rejectedFundings.isNotEmpty()) put("rejected_fundings", JSONArray(rejectedFundings))
+        fundingCoins?.let { put("funding_coins", JSONArray(it)) }
         fundingTxid?.let { put("funding_txid", it) }; fundingVout?.let { put("funding_vout", it) }
         deadline?.let { put("deadline", it) }; error?.let { put("error", it) }
         theirXbtKey?.let { put("their_xbt", it) }; theirBtcKey?.let { put("their_btc", it) }
@@ -195,6 +199,7 @@ data class SwapRecord(
             marks = o.optJSONArray("marks").strings().toSet(),
             pendingFundingHex = o.str("pending_funding_hex"),
             rejectedFundings = o.optJSONArray("rejected_fundings").strings(),
+            fundingCoins = o.optJSONArray("funding_coins")?.strings(),
             shareCode = o.str("share_code"),
             createdAt = o.optLong("created_at", 0),
             clientId = o.str("client_id"),

@@ -33,7 +33,7 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
     val chain = vm.config?.chain ?: "btc"
     // The wallet in view is on-chain: its Lightning side is its own chain's.
     val lnState by vm.lightning.state.collectAsState()
-    val maxSat = vm.balances?.confirmedSat ?: 0L
+    val maxSat = vm.coinChoiceSat ?: vm.balances?.settledSat ?: 0L // the ticked coins, else the coins in a block
     var amount by rememberSaveable { mutableStateOf("") }
     var inSat by rememberSaveable { mutableStateOf(true) }
     val amountSat = amountToSat(amount, inSat) ?: 0L
@@ -49,7 +49,12 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
                     Text(stringResource(R.string.transfer_pending), style = FxType.meta, color = Fx.good)
                 com.fortis.wallet.lightning.MoveInNotice.None -> {}
             }
-            SwapAmount(amount, { amount = it }, chain, maxSat, hint = R.string.transfer_help_slider, inSat = inSat, onUnit = { inSat = it })
+            // The coins chosen decide the amount, so they come first.
+            CoinChooser(vm)
+            SwapAmount(
+                amount, { amount = it }, chain, maxSat, hint = R.string.transfer_help_slider, inSat = inSat, onUnit = { inSat = it },
+                locked = vm.coinsLocked, onMax = vm::clearCoinControl,
+            )
             val feerate = vm.feerates[6] ?: 2L
             val q = com.fortis.wallet.lightning.quoteToLightning(amountSat, 150 * feerate, feerate, 0L)
             if (amountSat > maxSat) ValidationText(stringResource(R.string.transfer_more_than_balance))

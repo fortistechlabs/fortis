@@ -150,7 +150,8 @@ class XbtLightningWalletTest {
         val locales = File("src/main/res").listFiles()!!.filter { d ->
             File(d, "strings.xml").takeIf { it.exists() }?.readText()?.contains("name=\"ln_send_onchain_target\"") == true
         }
-        assertEquals(9, locales.size)
+        // en (default), de, es, fr, ga, pt-PT, pt-BR, zh-CN, zh-TW, zh-HK.
+        assertEquals(10, locales.size)
         for (d in locales) {
             val text = File(d, "strings.xml").readText()
             for (k in keys) {

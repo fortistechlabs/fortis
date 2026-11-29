@@ -1326,7 +1326,8 @@ private fun SendTab(vm: WalletViewModel) {
     val network = c?.network ?: "bitcoin"
     val coinUnit = chainUnit(c?.chain)
     val amountSat = amountToSat(amount, amountInSat)
-    val onchainSat = vm.balances?.confirmedSat ?: 0L
+    // What can be spent: the coins you ticked, else the coins in a block.
+    val onchainSat = vm.coinChoiceSat ?: vm.balances?.settledSat ?: 0L
 
     LaunchedEffect(vm.pendingSendText) {
         vm.consumePendingSendText()?.let { to = it }
@@ -1397,10 +1398,18 @@ private fun SendTab(vm: WalletViewModel) {
         // Only Lightning can pay it (an invoice, offer or Lightning address): no on-chain form.
         if (!lightningTarget || (offer.onchain && (isXbt || sendPlan is SendPlan.OnChain))) {
             val effectiveAddress = (sendPlan as? SendPlan.OnChain)?.address ?: addressFromScan(to)
+            // The coins chosen decide the amount, so they come first.
+            CoinChooser(vm)
+            // Chosen coins decide the amount: they are all spent (the fee comes out of them), so it is not typed.
+            val coinsLocked = vm.coinsLocked
+            // "Send all" spends every coin, not the chosen ones: choosing it turns coin control off.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(sweep, { sweep = it }); Text(stringResource(R.string.send_sweep), color = Fx.text)
+                Checkbox(sweep, { sweep = it; if (it) vm.clearCoinControl() }); Text(stringResource(R.string.send_sweep), color = Fx.text)
             }
-            if (!sweep) {
+            if (coinsLocked) {
+                Text(stringResource(R.string.coin_amount_fixed, fmt(vm.coinChoiceSat ?: 0L) + " " + coinUnit), color = Fx.text)
+            }
+            if (!sweep && !coinsLocked) {
                 Text(caps(stringResource(R.string.field_amount)), style = FxType.label)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Fx.s2),
@@ -1438,7 +1447,7 @@ private fun SendTab(vm: WalletViewModel) {
                 target.toString(), { target = it.toInt(); custom = "" },
             )
             Field(custom, { custom = it }, stringResource(R.string.field_custom_feerate), keyboardType = KeyboardType.Number)
-            if (isBtc && !sweep) {
+            if (isBtc && !sweep && !coinsLocked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(replayProtect, { replayProtect = it })
                     Text(stringResource(R.string.send_replay_protect), color = Fx.text)
@@ -1455,11 +1464,13 @@ private fun SendTab(vm: WalletViewModel) {
             val focus = LocalFocusManager.current
             PrimaryButton(
                 stringResource(R.string.action_review),
-                enabled = effectiveAddress.isNotBlank() && (sweep || (amountSat != null && amountSat > 0)),
+                enabled = effectiveAddress.isNotBlank() && (sweep || coinsLocked || (amountSat != null && amountSat > 0)),
                 working = vm.reviewing,
             ) {
                 focus.clearFocus() // the keyboard goes, and the address field lets go
-                vm.buildPayment(effectiveAddress, amountSat ?: 0L, sweep, custom.toLongOrNull(), target, replayProtect && isBtc, feeFromAmount && !sweep)
+                // With coins chosen, every chosen coin is spent (the planner takes only the chosen ones).
+                val sendAll = sweep || coinsLocked
+                vm.buildPayment(effectiveAddress, amountSat ?: 0L, sendAll, custom.toLongOrNull(), target, replayProtect && isBtc && !sendAll, feeFromAmount && !sendAll)
             }
         }
     }

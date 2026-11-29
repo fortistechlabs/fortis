@@ -1256,6 +1256,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      *  overviews. Absent = not yet known. */
     private var overview by mutableStateOf(OverviewBalances())
     val walletBalances: Map<String, Long> get() = overview.confirmed
+    /** What can be spent: coins in a block, not your own pending change. */
+    val swapBalances: Map<String, Long> get() = overview.settled
     val walletPending: Map<String, Long> get() = overview.pending
     private val overviewBackends = java.util.concurrent.ConcurrentHashMap<String, Backend>()
     private val balanceLock = Any()
@@ -1359,7 +1361,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         // Capped like every swap spend: a hostile edge's estimate can't make funding a gift to miners.
         val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb())
         val spent = spentLocally(w.id)
-        val utxos = b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+        // The coins the user chose when they started the swap (coin control), else the wallet picks.
+        val utxos = com.fortis.wallet.wallet.coinsForSwapFunding(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }, r.fundingCoins)
         require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
         s.setIndices(w.nextReceive, w.nextChange)
         // On BTC, an OP_RETURN the XBT chain can't mine: the funding can't be replayed there.
@@ -1388,9 +1391,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The in-view wallet's chain's median time past (unix seconds), once known: the clock a lock opens by. */
     var timelockMedian by mutableStateOf<Long?>(null); private set
 
+    /** The chain's last 11 block times, newest first, once known: how far each lock is from opening. */
+    var timelockBlockTimes by mutableStateOf<List<Long>?>(null); private set
+
     /** A lock is being made or opened: the screen disables its buttons. */
     var timelockBusy by mutableStateOf(false); private set
     var timelockError by mutableStateOf<String?>(null)
+    /** The lock the error belongs to (an unlock that failed), or null when it belongs to the lock form. The screen
+     *  shows the error under the button that threw it. */
+    var timelockErrorId by mutableStateOf<String?>(null); private set
 
     private val timelockLock = kotlinx.coroutines.sync.Mutex()
 
@@ -1414,7 +1423,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: com.fortis.wallet.lock.LockNotYet) {
                 // the node's own clock is behind ours: the next pass tries again
             } catch (e: Exception) {
-                timelockError = timelockMessage(e)
+                // A background try never puts a red message on the screen: it tries again after a while, and
+                // "Unlock now" shows the reason if the user asks for it.
             } finally {
                 timelockBusy = false
             }
@@ -1449,7 +1459,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
         private suspend fun coins(): List<uniffi.wallet_ffi.WalletUtxo> {
             val spent = spentLocally(w.id)
-            return b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+            return withCoinChoice(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent })
         }
 
         override suspend fun availableSat(): Long = coins().sumOf { it.valueSat.toLong() }
@@ -1461,9 +1471,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
             s.setIndices(w.nextReceive, w.nextChange)
             // The marker is the one OP_RETURN: on BTC 100 bytes, so the funding can't be replayed on XBT.
+            // The hosted server refuses a broadcast that pays no service fee, so a lock's funding pays the same
+            // fee a Send does (opening it later needs none: its coins already paid).
+            val serviceFee = status?.pricing?.let {
+                uniffi.wallet_ffi.ServiceFee(it.address, it.bps.toUInt(), it.floorSat.toULong(), it.capSat.toULong())
+            }
             val p = s.view.planPayment(
                 utxos, listOf(uniffi.wallet_ffi.PayTo(spec.address, amountSat.toULong())), feerate, 1u,
-                spec.markerHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), null, false,
+                spec.markerHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), serviceFee, false,
             )
             plan = p
             return s.sign(p.txHex, p.selected)
@@ -1495,8 +1510,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             null -> if (e.message == "locked") str(R.string.timelock_err_locked) else (e.message ?: str(R.string.timelock_err_generic))
         }
         is com.fortis.wallet.lock.LockNotYet -> str(R.string.timelock_err_not_yet)
-        else -> e.message ?: str(R.string.timelock_err_generic)
+        else -> when (com.fortis.wallet.lock.lockErrorKind(e.message)) {
+            com.fortis.wallet.lock.LockErrorKind.SERVICE_FEE -> str(R.string.timelock_err_service)
+            com.fortis.wallet.lock.LockErrorKind.GENERIC -> str(R.string.timelock_err_generic)
+            com.fortis.wallet.lock.LockErrorKind.AS_IS -> e.message ?: str(R.string.timelock_err_generic)
+        }
     }
+
+    /** A stale lock message goes when the Timelock tab is opened. */
+    fun clearTimelockError() { timelockError = null; timelockErrorId = null }
 
     /** Re-reads the in-view wallet's locks against the chain (and finds ones its history funded, once per run). */
     fun refreshTimelocks() {
@@ -1511,6 +1533,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     fortis.lockStore.all().filter { it.walletId == w.id }.forEach { engine.refresh(it) }
                     timelockMedian = engine.medianTime(w.chain)
+                    timelockBlockTimes = runCatching { engine.blockTimes(w.chain) }.getOrNull()
                 }
                 autoUnlockReady(w, s, engine)
             }
@@ -1534,7 +1557,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         val w = config?.takeIf { timelockOffered(it) } ?: return
         if (timelockBusy) return
-        timelockBusy = true; timelockError = null
+        timelockBusy = true; timelockError = null; timelockErrorId = null
         viewModelScope.launch {
             try {
                 val s = withContext(Dispatchers.Default) { ensureSession(w.id) } ?: error(str(R.string.timelock_err_locked))
@@ -1563,14 +1586,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun unlockTimelock(id: String) {
         val w = config?.takeIf { timelockOffered(it) } ?: return
         if (timelockBusy) return
-        timelockBusy = true; timelockError = null
+        timelockBusy = true; timelockError = null; timelockErrorId = null
         viewModelScope.launch {
             try {
                 val rec = fortis.lockStore.get(id)?.takeIf { it.walletId == w.id } ?: return@launch
                 val s = withContext(Dispatchers.Default) { ensureSession(w.id) } ?: error(str(R.string.timelock_err_locked))
                 lockEngine(w, s).unlock(rec, ChainLockWallet(w, s))
             } catch (e: Exception) {
-                timelockError = timelockMessage(e)
+                timelockError = timelockMessage(e); timelockErrorId = id
             } finally {
                 timelockBusy = false
                 refreshTimelocks()
@@ -1646,6 +1669,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val send = com.fortis.wallet.ui.screens.takerSendChain(entry)
         if (from.chain != send) throw Exception(str(R.string.swap_error_wrong_chain, send.uppercase()))
         if (from.chain == to.chain) throw Exception(str(R.string.swap_error_same_chain))
+        requireSwapCoins(amountSat)
         val key = "${entry.id}|$amountSat"
         val t = try {
             withFreshIndex(onUsed = { catchUpSwapIndex(from.id) }) {
@@ -1806,6 +1830,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         showSwap(rec.id)
     }
 
+    /** Coin control for a swap: the coins ticked must be enough for [amountSat]; nothing ticked is refused. */
+    private fun requireSwapCoins(amountSat: Long) {
+        val chosen = coinChoice ?: return
+        if (chosen.isEmpty()) throw Exception(str(R.string.coin_choose_some))
+        if ((coinChoiceSat ?: 0L) < amountSat) throw Exception(str(R.string.coin_choose_more))
+    }
+
     /**
      * Post an offer to swap [amountSat] (on the from-wallet's chain) for the other
      * chain: on the public book (**Find a match**), or [private] with a share code
@@ -1822,6 +1853,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val q = swapQuote ?: throw Exception(str(R.string.swap_unavailable))
         // a doomed offer must not leave a provisional record behind
         if (priceSatPerXbt <= 0) throw Exception(str(R.string.swap_error_price))
+        requireSwapCoins(amountSat)
         amountError(btcLeg(amountSat, from.chain, priceSatPerXbt), q.minBtcSat, q.maxBtcSat)?.let {
             throw Exception(str(it, fmtCoin(amountLimit(it, q.minBtcSat, q.maxBtcSat))))
         }
@@ -1837,6 +1869,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 swapIndex = keys.index, wrappedXbt = keys.wrappedXbt, wrappedBtc = keys.wrappedBtc,
                 redeemAddress = redeem, refundAddress = refund, createdAt = nowSecs(),
                 seed = keys.seed, recoveryTag = keys.recoveryTag, preimageNonce = newPreimageNonce(),
+                fundingCoins = coinChoice?.toList(),
             )
             fortis.swapStore.put(provisional)
             try {
@@ -2031,6 +2064,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Build and save the swap record for taken match [p] (taken under [keys]' tag), then start it. */
     private suspend fun startTaken(p: TakePreview, from: WalletConfig, to: WalletConfig, keys: SwapKeys) {
         if (from.chain != p.sendChain) throw Exception(str(R.string.swap_error_wrong_chain, p.sendChain.uppercase()))
+        requireSwapCoins(p.sendSat)
         val (redeem, refund) = swapAddresses(from, to)
         val rec = SwapRecord(
             id = p.taken.offerId, matchId = p.taken.matchId, fromWalletId = from.id, toWalletId = to.id,
@@ -2039,6 +2073,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             wrappedXbt = keys.wrappedXbt, wrappedBtc = keys.wrappedBtc,
             redeemAddress = redeem, refundAddress = refund, createdAt = nowSecs(),
             seed = keys.seed, recoveryTag = keys.recoveryTag, preimageNonce = newPreimageNonce(),
+            fundingCoins = coinChoice?.toList(),
         )
         startSwap(rec)
         takePreview = null
@@ -2977,6 +3012,43 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** A line under "Sending…" saying what is being waited for (an offer's invoice), or null. */
     var sendingNote by mutableStateOf<String?>(null); private set
 
+    /** Coin control: the coins the user ticked ([com.fortis.wallet.wallet.coinKey]s), or null for "the wallet picks". */
+    var coinChoice by mutableStateOf<Set<String>?>(null); private set
+    /** What the ticked coins add up to, for the amount limits while choosing; null when not choosing. */
+    var coinChoiceSat by mutableStateOf<Long?>(null); private set
+
+    fun setCoinChoice(ids: Set<String>?, totalSat: Long?) { coinChoice = ids; coinChoiceSat = if (ids == null) null else totalSat }
+
+    /** The "Choose coins" box is ticked, and the coins ticked in its popup. Kept here so another control (a Max or
+     *  "Send all") can turn coin control off. */
+    var coinControlOn by mutableStateOf(false); private set
+    var coinPicked by mutableStateOf<Set<String>>(emptySet()); private set
+    fun setCoinControl(on: Boolean, picked: Set<String> = coinPicked) { coinControlOn = on; coinPicked = picked }
+
+    /** Coins have been chosen: they decide the amount, so the amount can no longer be typed. */
+    val coinsLocked: Boolean get() = coinChoice?.isNotEmpty() == true
+
+    /** Turn coin control off (a Max or "Send all" was chosen: that spends all coins, not the chosen ones). */
+    fun clearCoinControl() { coinControlOn = false; coinPicked = emptySet(); coinChoice = null; coinChoiceSat = null }
+
+    /** The coins a payment can spend, biggest first: in a block, and not just spent by a payment of ours. */
+    suspend fun listCoins(walletId: String? = null): List<uniffi.wallet_ffi.WalletUtxo> {
+        val c = (if (walletId == null || walletId == config?.id) config else wallets.firstOrNull { it.id == walletId }) ?: return emptyList()
+        val spent = spentLocally(c.id)
+        val b = if (c.id == config?.id) active() else {
+            val s = withContext(Dispatchers.Default) { ensureSession(c.id, quiet = true) } ?: return emptyList()
+            overviewBackend(c, s)
+        }
+        return b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }.sortedByDescending { it.valueSat }
+    }
+
+    /** [utxos] narrowed to the coins the user chose; with nothing chosen there is nothing to spend. */
+    private fun withCoinChoice(utxos: List<uniffi.wallet_ffi.WalletUtxo>): List<uniffi.wallet_ffi.WalletUtxo> {
+        val chosen = com.fortis.wallet.wallet.chooseCoins(utxos, coinChoice)
+        require(chosen.isNotEmpty() || coinChoice == null) { str(R.string.coin_choose_some) }
+        return chosen
+    }
+
     fun buildPayment(
         to: String, amountSat: Long, sweep: Boolean,
         feerateOverride: Long?, confTarget: Int, replayProtect: Boolean,
@@ -3006,7 +3078,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             .coerceIn(1L, uniffi.wallet_ffi.maxSwapFeerateSatVb().toLong())
         // Not the coins a payment just sent spent, while the server may still list them.
         val spent = spentLocally(c.id)
-        val utxos = b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+        val utxos = withCoinChoice(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent })
         require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
         s.setIndices(c.nextReceive, c.nextChange)
         val opReturn = if (replayProtect && c.chain == "btc" && !sweep)
@@ -3049,7 +3121,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             .coerceIn(1L, uniffi.wallet_ffi.maxSwapFeerateSatVb().toLong())
         val transit = withContext(Dispatchers.IO) { node.transitAddress() }
         val spent = spentLocally(c.id)
-        val utxos = b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+        val utxos = withCoinChoice(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent })
         require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
         s.setIndices(c.nextReceive, c.nextChange)
         val pricing = status?.pricing
@@ -3661,12 +3733,14 @@ private fun xpubDepth(s: String): Int? {
 data class OverviewBalances(
     val confirmed: Map<String, Long> = emptyMap(),
     val pending: Map<String, Long> = emptyMap(),
+    /** [confirmed] without your own pending change: what swaps can build on. */
+    val settled: Map<String, Long> = emptyMap(),
 ) {
     fun with(id: String, b: Balances): OverviewBalances =
         if (b.serverDegraded) this
-        else OverviewBalances(confirmed + (id to b.confirmedSat), pending + (id to b.pendingSat))
+        else OverviewBalances(confirmed + (id to b.confirmedSat), pending + (id to b.pendingSat), settled + (id to b.settledSat))
 
-    fun without(id: String) = OverviewBalances(confirmed - id, pending - id)
+    fun without(id: String) = OverviewBalances(confirmed - id, pending - id, settled - id)
 }
 
 /** Transit (on-chain) amounts up to this are leftovers (a channel funding's change), not a move. */

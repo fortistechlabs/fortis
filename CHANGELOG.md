@@ -2,7 +2,7 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
-## Unreleased
+## 0.7.17 (43) — 2026-11-29
 
 - Timelock: lock part of an on-chain BTC or XBT wallet until a time you choose
   (hours or days, 1 hour to 10 years). The lock is a Bitcoin Script on the chain
@@ -11,7 +11,31 @@ Fortis Wallet (Android). Versions are `versionName (versionCode)`.
   "Timelock" tab on a software on-chain wallet; when the chain's own clock
   reaches the time, "Unlock now" pays the coins back to the wallet. The time is
   accurate to about an hour. A wallet restored from its seed phrase finds its
-  locks again from its history.
+  locks again from its history. A lock can be backed up as text and a descriptor
+  that other Bitcoin software can read, and "Unlock automatically when ready"
+  (on by default) opens it for you while the wallet is open.
+- Your own change counts in your balance at once: change from a payment you sent
+  shows in the balance while that payment waits for its first block. It is not
+  spent until then: every transaction (Send, a lock, a swap, a move to Lightning)
+  uses only coins that are in a block. Money other people sent you also waits for
+  a block before it counts.
+- Irish (Gaeilge) is now a language of the app, with every string translated, and the new Timelock and coin
+  control texts are translated in German, Spanish, French, Portuguese and Chinese.
+- Locks: the lock's funding pays the same service fee as a Send (shown when you review it), and opening a lock
+  needs no fee. Your locks sit at the top of the Timelock tab; finished ones move to "Your lock history" at the
+  bottom with their transactions. Errors show under the button that caused them, in plain words.
+- The top-right "Lock" button now reads "Screen lock", so it can't be mistaken for a timelock.
+- Coin control: tick "Choose coins" on Send, Move to Lightning, a lock or a swap (on-chain BTC and
+  XBT) and a popup lists your coins that are in a block, each with a checkbox, a running total in the coin and in
+  your currency, and Confirm or Cancel. The transaction spends only the coins you pick; the rest comes back as
+  change.
+- History: the line that read "Left this wallet" now reads "Total sent", and a
+  lock reads "Locked", not "Sent".
+- Lock backup window: a visible X beside the title, and Copy descriptor, Copy all
+  and Share are proper buttons.
+- Fixed: a lock still waiting for its first block was shown as already opened.
+- Lightning History no longer reports a missing satoshi when amounts are fractions
+  of a satoshi, rounded for display.
 
 ## 0.7.16 (42) — 2026-11-29
 
