@@ -1,0 +1,11 @@
+Who wants an XBT Lightning address?
+
+You can now have something like donal@fortis.cash that pays into your XBT Lightning wallet. BTC works too: a BTC Lightning address like dbtc@fortis.cash.
+
+Names are first come, first served, and each name belongs to one chain. An XBT address is paid from an XBT Lightning wallet, a BTC address from a BTC one. Claim yours in the Fortis app: Lightning wallet, Receive tab.
+
+Tell me the name you want and I'll tell you if it's free. 👇
+
+https://fortistechlabs.com
+
+#xbt #lightning #bitcoin

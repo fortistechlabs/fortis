@@ -1,0 +1,15 @@
+Fortis Wallet 0.7.14 is out.
+
+⚡ Lightning addresses: claim a short name like you@fortis.cash and get paid with it. Each Lightning wallet in the app, BTC and XBT, can have its own.
+
+Also in this release:
+• Routing fees are capped at 1% (at least 1 sat), so small balances are spendable
+• A "Send all" button that sends your whole balance less the fee ceiling
+• Your address, with QR, copy and share, on the Receive tab
+
+Lightning addresses are new. Start small.
+
+https://fortistechlabs.com
+https://github.com/fortistechlabs/fortis/releases/tag/v0.7.14
+
+#lightning #bitcoin #xbt

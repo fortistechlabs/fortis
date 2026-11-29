@@ -1,0 +1,18 @@
+--- 1
+Fortis Wallet 0.7.14 is out ⚡
+
+Lightning addresses: claim a short name like you@fortis.cash, for your BTC or your XBT Lightning wallet. Plus a 1% routing-fee cap and a Send all button.
+
+Install or update on Zapstore:
+https://zapstore.dev/apps/com.fortistechlabs.wallet
+
+#lightning #bitcoin
+
+--- 2
+Who wants an XBT Lightning address?
+
+donal@fortis.cash pays into an XBT Lightning wallet. BTC addresses work too, like dbtc@fortis.cash.
+
+First come, first served. Claim yours in the Fortis app, on Zapstore or fortistechlabs.com. Reply with the name you want 👇
+
+#xbt #lightning
