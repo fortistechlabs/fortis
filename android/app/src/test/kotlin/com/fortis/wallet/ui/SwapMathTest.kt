@@ -1,6 +1,6 @@
 package com.fortis.wallet.ui
 
-import com.fortis.wallet.data.NeoxEx
+import com.fortis.wallet.data.XbtLive
 import com.fortis.wallet.data.Quote
 import com.fortis.wallet.ui.screens.amountError
 import com.fortis.wallet.ui.screens.btcLeg
@@ -139,7 +139,7 @@ class SwapMathTest {
     @Test
     fun defaultPricePrefersBestOpposite() {
         val q = Quote(referencePrice = 1_000, referenceOk = true, bestXbtToBtc = 1_100, bestBtcToXbt = 900, feeBps = 50, minBtcSat = 1, maxBtcSat = 2)
-        val own = NeoxEx.Reference(1_050, true)
+        val own = XbtLive.Reference(1_050, true)
         // selling XBT meets the best bid; selling BTC meets the best ask
         assertEquals(900L, defaultPrice(q, own, "xbt"))
         assertEquals(1_100L, defaultPrice(q, own, "btc"))
@@ -162,7 +162,7 @@ class SwapMathTest {
         assertEquals(1_000L, defaultPrice(bait, null, "xbt"))
         assertEquals(1_000L, defaultPrice(bait, null, "btc"))
         // This phone's own reference wins over the edge's for the clamp too.
-        val own = NeoxEx.Reference(1_050, true)
+        val own = XbtLive.Reference(1_050, true)
         assertEquals(1_050L, defaultPrice(bait, own, "xbt"))
         assertEquals(1_050L, defaultPrice(bait, own, "btc"))
         // A genuine best that is worse for the user than the reference is kept:

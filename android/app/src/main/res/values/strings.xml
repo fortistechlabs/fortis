@@ -412,11 +412,11 @@
     <string name="swap_commission_min">Commission (minimum)</string>
     <string name="swap_commission_note">The commission is paid on top of the amount, plus the network fee.</string>
     <string name="swap_price">Price, BTC per XBT</string>
-    <string name="swap_price_vs_ref">NeoxEX mid %1$s · you %2$s</string>
+    <string name="swap_price_vs_ref">xbt.live price %1$s · you %2$s</string>
     <string name="swap_ref_thin"> · thin market</string>
     <string name="swap_no_ref">No reference price</string>
-    <string name="swap_reference">NeoxEX mid</string>
-    <string name="swap_vs_reference">Versus NeoxEX</string>
+    <string name="swap_reference">xbt.live price</string>
+    <string name="swap_vs_reference">Versus xbt.live</string>
     <string name="swap_take_worse">This price is %1$s%% worse for you than the market reference.</string>
     <string name="swap_confirm_title">Check your price</string>
     <string name="swap_confirm_price">Your price is %1$s worse than the market reference. Post anyway?</string>

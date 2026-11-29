@@ -38,7 +38,7 @@ import com.fortis.wallet.TakePreview
 import com.fortis.wallet.WalletViewModel
 import com.fortis.wallet.data.Book
 import com.fortis.wallet.data.BookEntry
-import com.fortis.wallet.data.NeoxEx
+import com.fortis.wallet.data.XbtLive
 import com.fortis.wallet.data.Quote
 import com.fortis.wallet.data.Step
 import com.fortis.wallet.data.SwapHttpException
@@ -106,12 +106,12 @@ fun needsConfirm(price: Long, ref: Long?, sendChain: String): Boolean =
  * The price to prefill: the best open price on the opposite side (selling XBT
  * meets the highest BTC-for-XBT price; selling BTC the lowest XBT-for-BTC one),
  * clamped so it is never better for the user than the reference (this phone's
- * own NeoxEX reference, else the edge's). Posting a bid or ask is free, so a
+ * own xbt.live reference, else the edge's). Posting a bid or ask is free, so a
  * bait price far off the reference must not become every prefill: selling XBT
  * takes `min(best, ref)`, selling BTC `max(best, ref)`. With no best, the
  * reference; with no reference, the best; else null.
  */
-fun defaultPrice(q: Quote?, ownRef: NeoxEx.Reference?, sendChain: String): Long? {
+fun defaultPrice(q: Quote?, ownRef: XbtLive.Reference?, sendChain: String): Long? {
     val best = if (sendChain == "xbt") q?.bestBtcToXbt else q?.bestXbtToBtc
     val ref = ownRef?.priceSatPerXbt ?: q?.referencePrice
     if (best == null || ref == null) return best ?: ref
@@ -1006,7 +1006,7 @@ internal fun NewSwapContent(
     wallets: List<WalletConfig>,
     balances: Map<String, Long>,
     quote: Quote?,
-    ownReference: NeoxEx.Reference?,
+    ownReference: XbtLive.Reference?,
     busy: Boolean,
     error: String?,
     onSubmit: (fromId: String, toId: String, amountSat: Long, priceSatPerXbt: Long, private: Boolean) -> Unit,
@@ -1059,7 +1059,7 @@ internal fun NewSwapContent(
         val suggestion = if (quote != null) defaultPrice(quote, ownReference, from.chain) else null
         prefillPrice(priceText, priceEdited, suggestion)?.let { priceText = it }
     }
-    // this phone's own NeoxEX reading, else the edge's
+    // this phone's own xbt.live reading, else the edge's
     val refPrice = ownReference?.priceSatPerXbt ?: quote?.referencePrice
     val refOk = ownReference?.ok ?: quote?.referenceOk ?: true
     Field(priceText, { priceText = it; priceEdited = true }, stringResource(R.string.swap_price), keyboardType = KeyboardType.Decimal)

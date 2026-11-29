@@ -132,12 +132,12 @@ sealed interface SwapRoute {
 }
 
 /** A taken share code's terms, shown before Accept. [reference] is this phone's
- *  own NeoxEX reference (`null` if unknown); [problem] why the terms fail our own check. */
+ *  own xbt.live reference (`null` if unknown); [problem] why the terms fail our own check. */
 data class TakePreview(
     val taken: Taken,
     val termsJson: String,
     val role: String,
-    val reference: NeoxEx.Reference?,
+    val reference: XbtLive.Reference?,
     val problem: String?,
 ) {
     private val terms get() = org.json.JSONObject(termsJson)
@@ -1511,8 +1511,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** This phone's own NeoxEX reading, shown as the reference on the new-swap screen (`null` when unavailable). */
-    var swapReference by mutableStateOf<NeoxEx.Reference?>(null); private set
+    /** This phone's own xbt.live reading, shown as the reference on the new-swap screen (`null` when unavailable). */
+    var swapReference by mutableStateOf<XbtLive.Reference?>(null); private set
 
     fun refreshQuote() = viewModelScope.launch {
         swapQuote = runCatching { fortis.swapApi.quote() }.getOrNull()

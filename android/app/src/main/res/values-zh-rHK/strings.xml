@@ -336,11 +336,11 @@
     <string name="swap_commission_min">佣金（最低）</string>
     <string name="swap_commission_note">佣金在金額之外另付，另加網路手續費。</string>
     <string name="swap_price">價格，每 XBT 多少 BTC</string>
-    <string name="swap_price_vs_ref">NeoxEX 中間價 %1$s · 你 %2$s</string>
+    <string name="swap_price_vs_ref">xbt.live 價格 %1$s · 你 %2$s</string>
     <string name="swap_ref_thin">· 市場流動性低</string>
     <string name="swap_no_ref">無參考價格</string>
-    <string name="swap_reference">NeoxEX 中間價</string>
-    <string name="swap_vs_reference">相對 NeoxEX</string>
+    <string name="swap_reference">xbt.live 價格</string>
+    <string name="swap_vs_reference">相對 xbt.live</string>
     <string name="swap_take_worse">這個價格比市場參考價對你差 %1$s%%。</string>
     <string name="swap_confirm_title">檢查你的價格</string>
     <string name="swap_confirm_price">你的價格比市場參考價差 %1$s。仍要發布嗎？</string>

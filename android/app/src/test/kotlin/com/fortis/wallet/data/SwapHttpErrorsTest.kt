@@ -11,15 +11,15 @@ import java.net.ServerSocket
 import kotlin.concurrent.thread
 
 /**
- * A network or HTTP failure is not an answer: `NeoxEx.reference` and
+ * A network or HTTP failure is not an answer: `XbtLive.reference` and
  * `EdgeSwapApi.pricingAddress` throw (the engine retries) and return `null` only
  * for a definite refusal — so a flaky connection never turns into a decline.
  */
 class SwapHttpErrorsTest {
-    private fun fixture(name: String): String = javaClass.getResource("/neoxex/$name.json")!!.readText()
+    private fun fixture(name: String): String = javaClass.getResource("/xbtlive/$name.json")!!.readText()
 
-    /** `computedAt` (ms) of the ticker fixtures, in seconds. */
-    private val computed = 1_791_670_572L
+    /** `updated` (ms) of the price fixtures, in seconds. */
+    private val computed = 1_795_982_323L
 
     /** path → (status, body) */
     private val routes = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, String>>()
@@ -59,35 +59,33 @@ class SwapHttpErrorsTest {
     @After
     fun stop() = server.close()
 
-    private fun neoxex(book: String, code: Int = 200) {
-        routes["/api/exchange/orderbook/BTCB2_BTC"] = code to fixture(book)
-        routes["/api/exchange/ticker/BTCB2_BTC"] = 200 to fixture("ticker_ok")
-        routes["/api/exchange/pairs"] = 200 to fixture("pairs_live")
+    private fun xbtlive(body: String, code: Int = 200) {
+        routes["/api/price"] = code to fixture(body)
     }
 
     @Test
-    fun neoxex_reference_quotes() = runBlocking {
-        neoxex("orderbook_ok")
-        assertEquals(NeoxEx.Reference(1_008_980L, true), NeoxEx.reference(http, base, computed + 10))
+    fun xbtlive_reference_quotes() = runBlocking {
+        xbtlive("price_ok")
+        assertEquals(XbtLive.Reference(1_008_980L, true), XbtLive.reference(http, base, computed + 10))
     }
 
     @Test
-    fun neoxex_reference_is_not_ok_when_it_would_refuse_to_quote() = runBlocking {
-        neoxex("orderbook_wide")
-        assertEquals(false, NeoxEx.reference(http, base, computed + 10)?.ok)
+    fun xbtlive_reference_is_not_ok_when_it_would_not_be_trusted() = runBlocking {
+        xbtlive("price_neoxa")
+        assertEquals(false, XbtLive.reference(http, base, computed + 10)?.ok)
     }
 
     @Test
-    fun neoxex_reference_throws_when_the_exchange_errors() {
-        neoxex("orderbook_ok", code = 502)
-        val r = runCatching { runBlocking { NeoxEx.reference(http, base, computed + 10) } }
+    fun xbtlive_reference_throws_when_the_feed_errors() {
+        xbtlive("price_ok", code = 502)
+        val r = runCatching { runBlocking { XbtLive.reference(http, base, computed + 10) } }
         assertTrue("an HTTP error must throw, not read as a refusal", r.isFailure)
     }
 
     @Test
-    fun neoxex_reference_throws_when_unreachable() {
+    fun xbtlive_reference_throws_when_unreachable() {
         server.close()
-        val r = runCatching { runBlocking { NeoxEx.reference(http, base, computed + 10) } }
+        val r = runCatching { runBlocking { XbtLive.reference(http, base, computed + 10) } }
         assertTrue(r.isFailure)
     }
 

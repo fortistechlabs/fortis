@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.fortis.wallet.data.NeoxEx
+import com.fortis.wallet.data.XbtLive
 import com.fortis.wallet.data.Quote
 import com.fortis.wallet.data.Step
 import com.fortis.wallet.data.SwapRecord
@@ -73,14 +73,14 @@ class SwapPreviewActivity : ComponentActivity() {
                             "currency" -> CurrencyPicker(chosen = intent?.getStringExtra("chosen"), onPick = {}, onDismiss = {})
                             "new", "new_low", "new_small", "new_noref" -> NewSwapContent(
                                 wallets, balances, if (screen == "new_noref") quote.copy(referencePrice = null, bestBtcToXbt = null) else quote,
-                                if (screen == "new_noref") null else NeoxEx.Reference(1_100_000, true), busy = false, error = null,
+                                if (screen == "new_noref") null else XbtLive.Reference(1_100_000, true), busy = false, error = null,
                                 onSubmit = { _, _, _, _, _ -> }, onBack = {},
                                 initialAmount = when (screen) { "new_low" -> "0.0005"; "new_small" -> "0.0003"; else -> "0.002" },
                             )
                             "take", "take_noref" -> TakeCodeContent(
                                 TakePreview(
                                     Taken("m1", "s", "o9"), terms, "participant",
-                                    if (screen == "take") NeoxEx.Reference(1_118_000, true) else null, null,
+                                    if (screen == "take") XbtLive.Reference(1_118_000, true) else null, null,
                                 ),
                                 wallets, balances, busy = false, error = null,
                                 onLookUp = { _ -> }, onAccept = { _, _ -> }, onDecline = {}, onBack = {},
