@@ -179,6 +179,27 @@ How a swap survives the process dying:
   `Funder` returns nothing and the swap waits (with a "needs funding"
   notification) until a later pass finds the wallet unlocked.
 
+## Timelock
+
+A "Timelock" tab on a software on-chain wallet (mainnet) locks coins until a time, by Script alone:
+P2WSH `<locktime> OP_CHECKLOCKTIMEVERIFY OP_VERIFY <pubkey> OP_CHECKSIG`, the key at
+`m/84'/<coin>'/0'/0/<index>` (the wallet's own receive key). Design: `docs/superpowers/specs/2026-11-28-timelock-design.md`.
+
+| File | What |
+|---|---|
+| `crates/wallet-core/src/timelock.rs` | the script, the unlock spend, the recovery marker, `find_locks` |
+| `crates/wallet-ffi/src/timelock.rs` | `lock_info`, `Wallet.lock_pubkey / sign_unlock / find_locks`, `tx_output_index` |
+| `lock/LockLogic.kt` | limits (1 h to 10 y, at least 20 000 sat), `LockState`, `stateOf` by the chain's median time |
+| `lock/LockEngine.kt` | create / refresh / unlock / restore; saves before every broadcast |
+| `lock/LockStore.kt` | the phone's list of locks (a cache: rebuilt from history) |
+| `ui/screens/TimelockTab.kt` | the tab |
+
+The funding transaction carries one `OP_RETURN` marker (`FLK1` + unlock time, big-endian u32), padded to
+100 bytes on BTC (it doubles as the replay guard, over XBT's 82-byte cap) and bare on XBT; a restore reads it
+from the wallet's history and tries lock keys `0..20`. The unlock is valid only once the chain's median time
+passes the unlock time (the app asks the edge for the tip's `mediantime`, never the phone's clock); a
+too-early broadcast is rejected `non-final` and shown as "not yet".
+
 ## Manual test
 
 What you can and can't point the app at:

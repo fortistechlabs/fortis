@@ -26,5 +26,7 @@ minicbor = { version = "2", features = ["alloc"] }
 consensus-verify = ["bitcoin/bitcoinconsensus"]
 
 [dev-dependencies]
+# Test-only: checks a lock's backup descriptor really means our script (already in the tree via bdk).
+miniscript = { version = "12.3", default-features = false, features = ["std"] }
 hex = { workspace = true }
 serde_json = { workspace = true }

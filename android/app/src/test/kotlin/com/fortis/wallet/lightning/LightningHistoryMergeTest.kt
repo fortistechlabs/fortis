@@ -149,4 +149,23 @@ class LightningHistoryMergeTest {
         // Nothing new the second time.
         assertEquals(null, settleMoves(settled, history))
     }
+
+    @Test
+    fun sub_sat_rounding_is_not_reported_as_missing_money() {
+        // Received 1.2 sat (shown as 2), sent 1 sat: the wallet holds 0.2 sat, shown as 0.
+        val rows = mergeLightningHistory(
+            ln = listOf(
+                LnPayment(id = "in", direction = LnDirection.IN, amountMsat = 1_200uL, feeMsat = 0uL,
+                    status = LnPaymentStatus.SUCCEEDED, description = "", timestamp = 100uL),
+                tx("out", 1, 0, 200),
+            ),
+            account = emptyList(),
+        )
+        val left = com.fortis.wallet.ui.screens.ledgerBalances(rows, 0L).second
+        assertEquals(-1L, left)
+        assertEquals(false, com.fortis.wallet.ui.screens.isUnaccounted(rows, left))
+        // A whole sat really missing is still reported.
+        assertEquals(true, com.fortis.wallet.ui.screens.isUnaccounted(rows, -2L))
+        assertEquals(true, com.fortis.wallet.ui.screens.isUnaccounted(rows, 1L))
+    }
 }

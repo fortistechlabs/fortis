@@ -1076,6 +1076,7 @@ private fun WalletTab(vm: WalletViewModel) {
     val b = vm.balances
 
     LaunchedEffect(vm.selectedId) {
+        vm.refreshTimelocks() // the balance line and the History labels need the locks
         while (true) {
             vm.refresh()
             kotlinx.coroutines.delay(20_000)
@@ -1115,6 +1116,15 @@ private fun WalletTab(vm: WalletViewModel) {
                         ),
                         style = FxType.fiatSmall, color = Fx.warn,
                     )
+                    // Coins in a timelock are not in this balance: say where they are and when they open.
+                    com.fortis.wallet.lock.lockSummary(vm.timelocks.filter { it.walletId == c.id }, vm.timelockMedian)?.let { ls ->
+                        Text(
+                            if (ls.readyCount > 0) stringResource(R.string.wallet_locked_ready, fmt(ls.lockedSat), unit, ls.readyCount)
+                            else stringResource(R.string.wallet_locked_next, fmt(ls.lockedSat), unit, lockWhen(ls.nextUnlockSec ?: 0L)),
+                            style = FxType.fiatSmall, color = if (ls.readyCount > 0) Fx.good else Fx.textDim,
+                            modifier = Modifier.clickable { tab = "timelock" },
+                        )
+                    }
                     // Its part in any running swap (why the balance moved); tap to open it.
                     walletSwapLines(c.id, vm.swaps).forEach { WalletSwapText(it, vm::openSwap) }
                     // `status` resolves fast (just a tip-height + pricing call) but
@@ -1177,11 +1187,12 @@ private fun WalletTab(vm: WalletViewModel) {
         val canMove = !c.watchOnly && !c.hardware &&
             (c.network == "mainnet" || c.network == "bitcoin") &&
             com.fortis.wallet.lightning.lightningChainForOnchain(c.chain)?.let { lightningWalletOf(vm.wallets, it) } != null
+        val canLock = vm.timelockOffered(c)
         val tabKeys = when {
             c.watchOnly -> listOf("receive", "history")
             canMove -> listOf("receive", "send", "move", "history")
             else -> listOf("receive", "send", "history")
-        }
+        }.let { if (canLock) it + "timelock" else it }
         LaunchedEffect(vm.pendingSendText, c.id) {
             if (vm.pendingSendText != null && "send" in tabKeys) {
                 tab = "send"
@@ -1193,6 +1204,7 @@ private fun WalletTab(vm: WalletViewModel) {
             "send" to stringResource(R.string.tab_send),
             "move" to stringResource(R.string.transfer_tab),
             "history" to stringResource(R.string.tab_history),
+            "timelock" to stringResource(R.string.timelock_tab),
         )
         TextTabs(tabKeys.map { it to tabLabels.getValue(it) }, tab, { tab = it })
         vm.lastSentTxid?.let { txid -> SentDialog(vm, txid) }
@@ -1204,6 +1216,7 @@ private fun WalletTab(vm: WalletViewModel) {
                 "receive" -> ReceiveTab(vm)
                 "send" -> key(vm.sentCount) { SendTab(vm) } // a sent payment starts the form over
                 "move" -> key(vm.sentCount) { TransferToLightningTab(vm) }
+                "timelock" -> TimelockTab(vm)
                 else -> HistoryTab(vm, unit)
             }
         }
@@ -1495,8 +1508,16 @@ private fun HistoryTab(vm: WalletViewModel, unit: String) {
     // Match moves from the Lightning wallet to the transactions that delivered them here.
     LaunchedEffect(vm.history) { vm.loadLnMoves().join(); vm.settleLnMoves(vm.history) }
     val fromLn = vm.lnMoves.mapNotNull { it.txid }.toSet()
-    val rows = remember(vm.history, fromLn) {
-        mergeHistory(vm.history, emptyList()).map { if (it.id in fromLn) it.copy(fromLightning = true) else it }
+    val rows = remember(vm.history, fromLn, vm.timelocks) {
+        mergeHistory(vm.history, emptyList()).map { row ->
+            val funded = com.fortis.wallet.lock.lockFundedBy(vm.timelocks, row.id)
+            row.copy(
+                fromLightning = row.id in fromLn,
+                lockedUntil = funded?.locktimeSec,
+                lockOpened = funded?.unlocked == true,
+                fromLock = com.fortis.wallet.lock.lockOpenedBy(vm.timelocks, row.id) != null,
+            )
+        }
     }
     // The running balance after each row, from the wallet's current balance backwards (as in the Lightning wallet).
     val total = vm.balances?.let { it.confirmedSat + it.pendingSat }
@@ -1588,6 +1609,10 @@ internal fun HistoryList(
                         if (isMoveLedger) null else h.arrivedSat?.let { stringResource(R.string.history_arrived, fmt(it), unit) },
                         if (h.viaFortis) stringResource(R.string.history_via_fortis) else null,
                         if (h.fromLightning) stringResource(R.string.history_from_lightning) else null,
+                        h.lockedUntil?.let {
+                            stringResource(if (h.lockOpened) R.string.history_lock_opened else R.string.history_locked_until, lockWhen(it))
+                        },
+                        if (h.fromLock) stringResource(R.string.history_from_lock) else null,
                     )
                     // The heading says what it is; every value (amounts, fees, balance, time, id) is its own row below.
                     val subtitle = (listOf(label) + notes).joinToString(" \u00B7 ")

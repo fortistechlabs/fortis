@@ -35,6 +35,13 @@ interface ChainWatch {
 
     /** Broadcast; returns the txid. */
     suspend fun broadcast(chain: String, hex: String): String
+
+    /** The median time past (unix seconds) of the chain's tip: the clock a timelock is compared with.
+     *  `null` when the chain's server can't say. */
+    suspend fun medianTime(chain: String): Long? = null
+
+    /** The raw hex of a transaction, if the server has it. */
+    suspend fun txHex(chain: String, txid: String): String? = null
 }
 
 /**
@@ -144,6 +151,18 @@ class EdgeChainWatch(
         val t6 = maxOf(1L, Math.ceil(f.optDouble("hourFee", 1.0)).toLong())
         val t1 = maxOf(1L, Math.ceil(f.optDouble("fastestFee", 1.0)).toLong())
         return clampFeerates(listOf(t6, maxOf(t1, 2 * t6)), uniffi.wallet_ffi.maxSwapFeerateSatVb().toLong())
+    }
+
+    /** `/blocks` lists the newest blocks (Esplora's BlockInfo, both chains); the first is the tip. */
+    override suspend fun medianTime(chain: String): Long? {
+        require(chain == "btc" || chain == "xbt") { "unknown chain $chain" }
+        val tip = get("/$chain/blocks")?.let(::JSONArray)?.optJSONObject(0) ?: return null
+        return tip.optLong("mediantime", 0L).takeIf { it > 0 }
+    }
+
+    override suspend fun txHex(chain: String, txid: String): String? {
+        require(chain == "btc" || chain == "xbt") { "unknown chain $chain" }
+        return get("/$chain/tx/$txid/hex")?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     override suspend fun broadcast(chain: String, hex: String): String {

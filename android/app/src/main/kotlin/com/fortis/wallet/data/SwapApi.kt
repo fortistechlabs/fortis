@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * `GET /swap/quote`. [referencePrice] is the edge's NeoxEX reference (sat of BTC
+ * `GET /swap/quote`. [referencePrice] is the edge's xbt.live reference (sat of BTC
  * per XBT; `null` when it has none) and [referenceOk] whether it passes the old
  * quoting rules. [bestXbtToBtc] is the lowest open public XBT-for-BTC price and
  * [bestBtcToXbt] the highest open BTC-for-XBT price (`null` when none is open).

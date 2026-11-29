@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.sync.withLock
 import com.fortis.wallet.data.*
 import com.fortis.wallet.lightning.EdgeLnInfoApi
 import com.fortis.wallet.lightning.LightningSession
@@ -122,6 +123,9 @@ data class LnPlanPreview(
 data class LockSetup(val mode: String, val secret: String, val appWrapped: String?)
 
 /** The swap screens shown over the Shell (Home → Swap). */
+/** A lock's backup: the whole text to keep, and just its output descriptor (to paste into other software). */
+data class TimelockBackup(val text: String, val descriptor: String)
+
 sealed interface SwapRoute {
     data object List : SwapRoute
     data object New : SwapRoute
@@ -132,12 +136,12 @@ sealed interface SwapRoute {
 }
 
 /** A taken share code's terms, shown before Accept. [reference] is this phone's
- *  own NeoxEX reference (`null` if unknown); [problem] why the terms fail our own check. */
+ *  own xbt.live reference (`null` if unknown); [problem] why the terms fail our own check. */
 data class TakePreview(
     val taken: Taken,
     val termsJson: String,
     val role: String,
-    val reference: NeoxEx.Reference?,
+    val reference: XbtLive.Reference?,
     val problem: String?,
 ) {
     private val terms get() = org.json.JSONObject(termsJson)
@@ -1376,6 +1380,205 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         txid
     }
 
+    // --- timelocks (the Timelock tab of an on-chain wallet; the flows live in lock/LockEngine) ---
+
+    /** The in-view wallet's locks, soonest unlock first. */
+    var timelocks by mutableStateOf<List<com.fortis.wallet.lock.LockRecord>>(emptyList()); private set
+
+    /** The in-view wallet's chain's median time past (unix seconds), once known: the clock a lock opens by. */
+    var timelockMedian by mutableStateOf<Long?>(null); private set
+
+    /** A lock is being made or opened: the screen disables its buttons. */
+    var timelockBusy by mutableStateOf(false); private set
+    var timelockError by mutableStateOf<String?>(null)
+
+    private val timelockLock = kotlinx.coroutines.sync.Mutex()
+
+    /** When each lock's last automatic unlock was tried (unix seconds), so a failing one waits between tries. */
+    private val timelockAutoTried = HashMap<String, Long>()
+
+    /** Opens the wallet's ready locks by themselves (if the user hasn't turned that off): it only pays the coins
+     *  back to this wallet, so nothing here sends value anywhere else. */
+    private suspend fun autoUnlockReady(w: WalletConfig, s: WalletSession, engine: com.fortis.wallet.lock.LockEngine) {
+        if (appSecret == null || timelockBusy || !fortis.lockStore.autoUnlock()) return
+        val median = timelockMedian
+        val now = System.currentTimeMillis() / 1000
+        val due = fortis.lockStore.all().filter {
+            it.walletId == w.id && com.fortis.wallet.lock.shouldAutoUnlock(it, median, timelockAutoTried[it.id], now)
+        }
+        for (rec in due) {
+            timelockAutoTried[rec.id] = now
+            timelockBusy = true
+            try {
+                engine.unlock(rec, ChainLockWallet(w, s))
+            } catch (_: com.fortis.wallet.lock.LockNotYet) {
+                // the node's own clock is behind ours: the next pass tries again
+            } catch (e: Exception) {
+                timelockError = timelockMessage(e)
+            } finally {
+                timelockBusy = false
+            }
+        }
+        if (due.isNotEmpty()) refresh()
+    }
+
+    /** The "unlock by itself" setting. */
+    var timelockAuto by mutableStateOf(true); private set
+
+    fun loadTimelockAuto() { viewModelScope.launch { timelockAuto = fortis.lockStore.autoUnlock() } }
+
+    fun changeTimelockAuto(on: Boolean) {
+        timelockAuto = on
+        viewModelScope.launch { fortis.lockStore.setAutoUnlock(on) }
+    }
+
+    /** Wallets whose history was already searched for locks this run (a restore finds them from their funding tx). */
+    private val timelockSearched = HashSet<String>()
+
+    /** Whether [c] can hold timelocks: a software on-chain wallet on mainnet. */
+    fun timelockOffered(c: WalletConfig?): Boolean = c != null && !c.isLightning && !c.watchOnly && !c.hardware &&
+        (c.network == "mainnet" || c.network == "bitcoin")
+
+    /** [w] as the lock engine's wallet: funding over the ordinary send path, unlocking to its next receive address. */
+    private inner class ChainLockWallet(val w: WalletConfig, val s: WalletSession) : com.fortis.wallet.lock.LockWallet {
+        override val walletId get() = w.id
+        override val chain get() = w.chain
+        override val seed: String get() = s.fingerprint ?: ""
+        private val b get() = overviewBackend(w, s)
+        private var plan: FundingPlan? = null
+
+        private suspend fun coins(): List<uniffi.wallet_ffi.WalletUtxo> {
+            val spent = spentLocally(w.id)
+            return b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+        }
+
+        override suspend fun availableSat(): Long = coins().sumOf { it.valueSat.toLong() }
+
+        override suspend fun signFunding(spec: com.fortis.wallet.lock.LockSpec, amountSat: Long): String? {
+            if (appSecret == null) return null
+            val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb())
+            val utxos = coins()
+            require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
+            s.setIndices(w.nextReceive, w.nextChange)
+            // The marker is the one OP_RETURN: on BTC 100 bytes, so the funding can't be replayed on XBT.
+            val p = s.view.planPayment(
+                utxos, listOf(uniffi.wallet_ffi.PayTo(spec.address, amountSat.toULong())), feerate, 1u,
+                spec.markerHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), null, false,
+            )
+            plan = p
+            return s.sign(p.txHex, p.selected)
+        }
+
+        override suspend fun receiveAddress(): String = s.receiveAddress(w.nextReceive).address
+
+        override suspend fun sent(hex: String) {
+            val p = plan
+            if (p != null) {
+                runCatching { noteLocalSend(localSend(w, s, p, uniffi.wallet_ffi.txidOf(hex), "")) }
+                val idx = s.view.nextIndices()
+                updateConfig(w.id) { it.copy(nextChange = maxOf(it.nextChange, idx.nextChange.toInt())) }
+            }
+        }
+    }
+
+    private fun lockEngine(w: WalletConfig, s: WalletSession): com.fortis.wallet.lock.LockEngine = com.fortis.wallet.lock.LockEngine(
+        fortis.lockStore, fortis.swapChain,
+        com.fortis.wallet.lock.FfiLockCrypto(s.wallet ?: error("watch-only"), w.network),
+    ) { System.currentTimeMillis() / 1000 }
+
+    private fun timelockMessage(e: Exception): String = when (e) {
+        is com.fortis.wallet.lock.LockRefused -> when (e.problem) {
+            com.fortis.wallet.lock.LockProblem.TOO_SHORT -> str(R.string.timelock_err_short)
+            com.fortis.wallet.lock.LockProblem.TOO_LONG -> str(R.string.timelock_err_long)
+            com.fortis.wallet.lock.LockProblem.AMOUNT_TOO_SMALL -> str(R.string.timelock_err_small, com.fortis.wallet.lock.MIN_LOCK_SAT)
+            com.fortis.wallet.lock.LockProblem.NOT_ENOUGH -> str(R.string.timelock_err_funds)
+            null -> if (e.message == "locked") str(R.string.timelock_err_locked) else (e.message ?: str(R.string.timelock_err_generic))
+        }
+        is com.fortis.wallet.lock.LockNotYet -> str(R.string.timelock_err_not_yet)
+        else -> e.message ?: str(R.string.timelock_err_generic)
+    }
+
+    /** Re-reads the in-view wallet's locks against the chain (and finds ones its history funded, once per run). */
+    fun refreshTimelocks() {
+        val w = config?.takeIf { timelockOffered(it) } ?: return
+        viewModelScope.launch {
+            val s = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: return@launch
+            val engine = lockEngine(w, s)
+            timelockLock.withLock { // one pass at a time: two could both open the same lock
+                runCatching {
+                    if (history.isNotEmpty() && timelockSearched.add(w.id)) {
+                        engine.restore(ChainLockWallet(w, s), history.filter { it.send }.map { it.txid })
+                    }
+                    fortis.lockStore.all().filter { it.walletId == w.id }.forEach { engine.refresh(it) }
+                    timelockMedian = engine.medianTime(w.chain)
+                }
+                autoUnlockReady(w, s, engine)
+            }
+            if (selectedId == w.id) {
+                timelocks = com.fortis.wallet.lock.sortedForList(fortis.lockStore.all().filter { it.walletId == w.id })
+            }
+        }
+    }
+
+    /** Locks [amountSat] of the in-view wallet for [n] [unit]s. Refused (with the reason in [timelockError]) before anything is signed. */
+    fun createTimelock(unit: com.fortis.wallet.lock.LockUnit, n: Long, amountSat: Long) = createTimelock(amountSat) { e, lw ->
+        e.create(lw, unit, n, amountSat)
+    }
+
+    /** Locks [amountSat] of the in-view wallet until the unix time [locktime] (a date the user chose). */
+    fun createTimelockAt(locktime: Long, amountSat: Long) = createTimelock(amountSat) { e, lw -> e.createAt(lw, locktime, amountSat) }
+
+    private fun createTimelock(
+        @Suppress("UNUSED_PARAMETER") amountSat: Long,
+        make: suspend (com.fortis.wallet.lock.LockEngine, com.fortis.wallet.lock.LockWallet) -> Unit,
+    ) {
+        val w = config?.takeIf { timelockOffered(it) } ?: return
+        if (timelockBusy) return
+        timelockBusy = true; timelockError = null
+        viewModelScope.launch {
+            try {
+                val s = withContext(Dispatchers.Default) { ensureSession(w.id) } ?: error(str(R.string.timelock_err_locked))
+                make(lockEngine(w, s), ChainLockWallet(w, s))
+            } catch (e: Exception) {
+                timelockError = timelockMessage(e)
+            } finally {
+                timelockBusy = false
+                refreshTimelocks()
+                refresh()
+            }
+        }
+    }
+
+    /** The backup text for lock [id] (see [com.fortis.wallet.lock.lockBackupText]) and its descriptor alone; null while the app is locked. */
+    suspend fun timelockBackup(id: String): TimelockBackup? {
+        val w = config?.takeIf { timelockOffered(it) } ?: return null
+        val rec = fortis.lockStore.get(id)?.takeIf { it.walletId == w.id } ?: return null
+        val s = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: return null
+        val d = com.fortis.wallet.lock.FfiLockCrypto(s.wallet ?: return null, w.network)
+            .details(rec.chain, rec.index, rec.locktimeSec, rec.amountSat)
+        return TimelockBackup(com.fortis.wallet.lock.lockBackupText(rec, d), d.descriptor)
+    }
+
+    /** Opens a lock whose time has come, paying its coins back to this wallet. */
+    fun unlockTimelock(id: String) {
+        val w = config?.takeIf { timelockOffered(it) } ?: return
+        if (timelockBusy) return
+        timelockBusy = true; timelockError = null
+        viewModelScope.launch {
+            try {
+                val rec = fortis.lockStore.get(id)?.takeIf { it.walletId == w.id } ?: return@launch
+                val s = withContext(Dispatchers.Default) { ensureSession(w.id) } ?: error(str(R.string.timelock_err_locked))
+                lockEngine(w, s).unlock(rec, ChainLockWallet(w, s))
+            } catch (e: Exception) {
+                timelockError = timelockMessage(e)
+            } finally {
+                timelockBusy = false
+                refreshTimelocks()
+                refresh()
+            }
+        }
+    }
+
     // --- swaps (P2P BTC ⇄ XBT; the engine itself lives in FortisApplication) ---
 
     /** The edge's swap quote; `null` while unknown, or when the edge has swaps off
@@ -1511,8 +1714,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** This phone's own NeoxEX reading, shown as the reference on the new-swap screen (`null` when unavailable). */
-    var swapReference by mutableStateOf<NeoxEx.Reference?>(null); private set
+    /** This phone's own xbt.live reading, shown as the reference on the new-swap screen (`null` when unavailable). */
+    var swapReference by mutableStateOf<XbtLive.Reference?>(null); private set
 
     fun refreshQuote() = viewModelScope.launch {
         swapQuote = runCatching { fortis.swapApi.quote() }.getOrNull()

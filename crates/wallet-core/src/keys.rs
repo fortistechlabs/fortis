@@ -175,6 +175,27 @@ impl MasterKey {
         Ok(pk)
     }
 
+    /// A timelock's key: the wallet's own receive key at `m/84'/<coin>'/<account>'/0/<index>`, a normal BIP84
+    /// key, so nothing Fortis-specific has to be remembered to find it again.
+    fn lock_xpriv(&self, params: &ChainParams, account: u32, index: u32) -> Result<Xpriv> {
+        self.wallet_xpriv(params, account, false, index)
+    }
+
+    pub fn lock_pubkey(&self, params: &ChainParams, account: u32, index: u32) -> Result<PublicKey> {
+        let mut child = self.lock_xpriv(params, account, index)?;
+        let pk = child.private_key.public_key(&Secp256k1::new());
+        child.private_key.non_secure_erase();
+        Ok(pk)
+    }
+
+    /// ECDSA-sign a 32-byte sighash message with lock key `index`; DER + the chain's sighash flag byte.
+    pub fn sign_lock(&self, params: &ChainParams, account: u32, index: u32, msg: &[u8; 32]) -> Result<Vec<u8>> {
+        let mut child = self.lock_xpriv(params, account, index)?;
+        let secret = Zeroizing::new(child.private_key.secret_bytes());
+        child.private_key.non_secure_erase();
+        Ok(SwapKey::from_secret(params, *secret)?.sign(msg))
+    }
+
     /// A swap's recovery tag: `HMAC-SHA256(k_rec, index as 4 bytes big-endian)`,
     /// `k_rec` the private key at `m/84'/0'/<account>'/3'` — a hardened branch
     /// of its own, used for nothing else. The edge stores it with the swap's

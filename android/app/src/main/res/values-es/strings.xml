@@ -337,11 +337,11 @@
     <string name="swap_commission_min">Comisión (mínima)</string>
     <string name="swap_commission_note">La comisión se paga además del importe, más la comisión de red.</string>
     <string name="swap_price">Precio, BTC por XBT</string>
-    <string name="swap_price_vs_ref">Medio NeoxEX %1$s · tú %2$s</string>
+    <string name="swap_price_vs_ref">Precio xbt.live %1$s · tú %2$s</string>
     <string name="swap_ref_thin">· mercado con poca liquidez</string>
     <string name="swap_no_ref">Sin precio de referencia</string>
-    <string name="swap_reference">Medio NeoxEX</string>
-    <string name="swap_vs_reference">Frente a NeoxEX</string>
+    <string name="swap_reference">Precio xbt.live</string>
+    <string name="swap_vs_reference">Frente a xbt.live</string>
     <string name="swap_take_worse">Este precio es un %1$s%% peor para ti que la referencia del mercado.</string>
     <string name="swap_confirm_title">Revisa tu precio</string>
     <string name="swap_confirm_price">Tu precio es %1$s peor que la referencia del mercado. ¿Publicar igualmente?</string>

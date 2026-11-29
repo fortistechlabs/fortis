@@ -10,6 +10,9 @@ uniffi::setup_scaffolding!();
 mod swap;
 pub use swap::*;
 
+mod timelock;
+pub use timelock::*;
+
 #[cfg(feature = "lightning")]
 pub mod lightning;
 #[cfg(feature = "lightning")]

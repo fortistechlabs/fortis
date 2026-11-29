@@ -2,6 +2,17 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## Unreleased
+
+- Timelock: lock part of an on-chain BTC or XBT wallet until a time you choose
+  (hours or days, 1 hour to 10 years). The lock is a Bitcoin Script on the chain
+  itself (`OP_CHECKLOCKTIMEVERIFY`), so until the time passes nobody can spend
+  those coins, not you, not the app, not Fortis, and there is no early exit. New
+  "Timelock" tab on a software on-chain wallet; when the chain's own clock
+  reaches the time, "Unlock now" pays the coins back to the wallet. The time is
+  accurate to about an hour. A wallet restored from its seed phrase finds its
+  locks again from its history.
+
 ## 0.7.15 (41) — 2026-11-28
 
 - Add wallet now has two Lightning buttons of their own, "⚡ Create XBT Lightning

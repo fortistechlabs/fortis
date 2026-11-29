@@ -900,7 +900,7 @@ internal fun LightningHistory(vm: WalletViewModel) {
         withHeldFee.map { if (it.explorerTxid != null && it.explorerTxid == fundingNow) it.copy(pending = true) else it }
     }
     HistoryList(vm, withOpen, unit, chain = c?.chain ?: LN_CHAIN, network = c?.network ?: "bitcoin", balanceAfter = after)
-    if (total != null && rows.isNotEmpty() && unaccounted != 0L) GlassCard {
+    if (total != null && rows.isNotEmpty() && isUnaccounted(withHeldFee, unaccounted)) GlassCard {
         Text(stringResource(R.string.history_unaccounted, fmt(unaccounted), unit), style = FxType.meta, color = Fx.warn)
     }
 }

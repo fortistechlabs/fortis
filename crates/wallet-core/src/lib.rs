@@ -31,6 +31,7 @@ pub mod sighash;
 pub mod storage;
 pub mod swap;
 pub mod swap_terms;
+pub mod timelock;
 pub mod types;
 pub mod wallet;
 
@@ -50,4 +51,5 @@ pub use swap_terms::{
     btc_for_xbt, network_params, swap_commission_sat, validate_terms, SwapTerms,
     MAX_PRICE_SAT_PER_XBT, MIN_BTC_LEG_SAT, SWAP_FEE_FLOOR_SAT,
 };
+pub use timelock::{descriptor_checksum, find_locks, parse_marker, FoundLock, LockContract, MIN_LOCK_SAT, MIN_LOCK_TIME};
 pub use wallet::{op_return_output, FundingPlan, ServiceFee, Utxo, WalletView};

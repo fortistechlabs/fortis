@@ -5,7 +5,7 @@ import android.content.Context
 import com.fortis.wallet.data.ChainWatch
 import com.fortis.wallet.data.EdgeChainWatch
 import com.fortis.wallet.data.EdgeSwapApi
-import com.fortis.wallet.data.NeoxEx
+import com.fortis.wallet.data.XbtLive
 import com.fortis.wallet.data.SwapApi
 import com.fortis.wallet.data.SwapStore
 import com.fortis.wallet.swap.FfiSwapCrypto
@@ -57,6 +57,9 @@ class FortisApplication : Application() {
     /** The only `SwapStore` over the `fortis_swaps` DataStore: never build a second one. */
     val swapStore: SwapStore by lazy { SwapStore(this) }
 
+    /** The only `LockStore` (timelocks) over the `fortis_locks` DataStore: never build a second one. */
+    val lockStore: com.fortis.wallet.lock.LockStore by lazy { com.fortis.wallet.lock.LockStore(this) }
+
     /**
      * Who funds our HTLCs. The `WalletViewModel` sets it while it exists; its
      * funder answers `null` (→ NEED_FUNDING) while the app is locked. With no
@@ -77,8 +80,8 @@ class FortisApplication : Application() {
     /** Independent explorers (not the edge), for chain facts that cost coins. */
     val swapCheck: com.fortis.wallet.data.ChainCheck by lazy { com.fortis.wallet.data.ExplorerChainCheck(swapHttp) }
 
-    /** This phone's own NeoxEX reference (`null` when NeoxEX has no data; throws when unreachable). */
-    suspend fun swapReference(): NeoxEx.Reference? = NeoxEx.reference(swapHttp)
+    /** This phone's own xbt.live reference (`null` when xbt.live has no data; throws when unreachable). */
+    suspend fun swapReference(): XbtLive.Reference? = XbtLive.reference(swapHttp)
 
     val swapEngine: SwapEngine by lazy {
         SwapEngine(

@@ -54,12 +54,20 @@ data class HistoryRow(
     val arrivedSat: Long? = null,
     /** An on-chain receive that a move from the Lightning wallet delivered. */
     val fromLightning: Boolean = false,
+    /** This transaction put coins in a timelock until this unix time. */
+    val lockedUntil: Long? = null,
+    /** [lockedUntil]'s lock has since been opened. */
+    val lockOpened: Boolean = false,
+    /** This receive is a timelock opened: its coins came back from the lock script. */
+    val fromLock: Boolean = false,
     /** Of [feeSat]: the transfer fee paid to Fortis (the rest is the network fee). */
     val transferFeeSat: Long = 0L,
     /** A move out whose Fortis share could not be paid and was waived. */
     val shareWaived: Boolean = false,
     /** The on-chain transaction this row can be opened as in the explorer (a Lightning row: a channel's funding). */
     val explorerTxid: String? = null,
+    /** How many of this row's amounts were rounded UP to a whole sat for display (sub-sat msat values). */
+    val roundedUp: Int = 0,
 ) {
     /** A real payment or transaction id (worth showing and copying), not one made up here to
      *  tell rows apart (a move on-chain, an account entry without a payment). */
@@ -85,6 +93,17 @@ fun ledgerBalances(rows: List<HistoryRow>, currentSat: Long): Pair<Map<String, L
     }
     return after to bal
 }
+
+/**
+ * What [ledgerBalances] may leave over without it being missing money: rows show sub-sat amounts
+ * rounded UP while the balance is rounded DOWN, so the rows can add up to a few sats more than the
+ * balance. Each rounded-up amount can explain at most 1 sat, never a positive leftover.
+ */
+fun roundingSlackSat(rows: List<HistoryRow>): Long = rows.sumOf { it.roundedUp }.toLong()
+
+/** True when [leftover] (from [ledgerBalances]) is more than display rounding explains. */
+fun isUnaccounted(rows: List<HistoryRow>, leftover: Long): Boolean =
+    leftover > 0L || leftover < -roundingSlackSat(rows)
 
 /** The most a channel opening fee can come to (the gap the history explains as the held fee). */
 const val MAX_OPEN_FEE_SAT = 2_000L
@@ -279,6 +298,7 @@ fun mergeHistory(onchain: List<TxRow>, ln: List<LnPayment>): List<HistoryRow> {
         val rawSat = displaySatFromMsat(p.amountMsat)
         val signedSat = if (isSend) -rawSat else rawSat
         val feeSat = displaySatFromMsat(p.feeMsat)
+        val rounded = (if (p.amountMsat % 1_000uL != 0uL) 1 else 0) + (if (p.feeMsat % 1_000uL != 0uL) 1 else 0)
         rows += HistoryRow(
             id = p.id,
             lightning = true,
@@ -291,6 +311,7 @@ fun mergeHistory(onchain: List<TxRow>, ln: List<LnPayment>): List<HistoryRow> {
             internal = false,
             pending = p.status == LnPaymentStatus.PENDING,
             failed = p.status == LnPaymentStatus.FAILED,
+            roundedUp = rounded,
         )
     }
     return rows.sortedByDescending { it.time }
