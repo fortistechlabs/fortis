@@ -27,6 +27,7 @@ mod reconcile;
 mod scan;
 mod scan_cache;
 mod swap;
+mod timelock;
 mod token;
 
 #[cfg(test)]
@@ -2032,7 +2033,7 @@ fn proxy_chain(req: &mut Request, st: &State, method: &Method, path: &str, query
     // the floor to the fee address (the client adds the exact percentage output).
     // A swap HTLC refund/redeem (every input a recorded swap HTLC on this
     // chain, spent with its witness script) is exempt: its commission was paid
-    // when the HTLC was funded.
+    // when the HTLC was funded. So is opening a timelock (its funding paid).
     if method == &Method::Post && rest == "tx" {
         if let Some(p) = &st.pricing {
             let tx_hex = String::from_utf8_lossy(&body);
@@ -2040,7 +2041,9 @@ fn proxy_chain(req: &mut Request, st: &State, method: &Method, path: &str, query
                 (Some(s), Some(c)) => swap::is_swap_spend(s, c, &tx_hex),
                 _ => false,
             };
-            if !swap_spend {
+            // Opening a timelock is exempt too: its funding paid the fee (see timelock.rs).
+            let lock_spend = timelock::is_lock_spend(&tx_hex);
+            if !swap_spend && !lock_spend {
                 match fee_gate(p, upstream, &tx_hex) {
                     FeeGate::Pays => {}
                     FeeGate::LightningExempt => Metrics::inc(&st.metrics.fee_exempt_lightning),
