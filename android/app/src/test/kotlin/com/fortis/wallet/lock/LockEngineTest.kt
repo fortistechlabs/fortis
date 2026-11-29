@@ -254,4 +254,55 @@ class LockEngineTest {
         engine.restore(w, listOf("h2"))
         assertFalse(store.all().single().unlocked)
     }
+
+    // The server refuses a funding that pays no service fee: that is final, so the lock is dropped at once and the
+    // user is told, instead of the funding being re-sent in silence for a day.
+    @Test
+    fun aFundingTheServerRefusesForTheServiceFeeIsDroppedAndReported() = runBlocking {
+        chain.broadcastError = """{"error":"transaction must pay the service fee: at least 400 sat to bc1q"}"""
+        try { engine.create(w, LockUnit.HOURS, 2, 50_000); fail("should report it") } catch (e: Exception) {
+            assertTrue(e.message!!.contains("service fee"))
+        }
+        assertTrue("nothing is kept", store.all().isEmpty())
+        assertTrue("and the wallet is not told a payment went out", w.noted.isEmpty())
+    }
+
+    @Test
+    fun aTimeoutOnTheFundingStillKeepsTheLockToRetry() = runBlocking {
+        chain.broadcastError = "timeout"
+        val r = engine.create(w, LockUnit.HOURS, 2, 50_000)
+        assertEquals(1, store.all().size)
+        assertFalse(r.funded)
+    }
+
+    @Test
+    fun aResentFundingTheServerRefusesForTheServiceFeeIsDropped() = runBlocking {
+        val r = engine.create(w, LockUnit.HOURS, 2, 50_000)
+        chain.broadcastError = "HTTP 402: transaction must pay the service fee"
+        engine.refresh(r)
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aFundingIsMarkedSentOnlyOnceTheBroadcastWentOut() = runBlocking {
+        val ok = engine.create(w, LockUnit.HOURS, 2, 50_000)
+        assertTrue(ok.sent)
+        assertTrue(store.get(ok.id)!!.sent)
+        chain.broadcastError = "timeout"
+        val late = engine.create(w, LockUnit.HOURS, 3, 40_000)
+        assertFalse("a timeout is not known to have gone out", late.sent)
+        assertFalse(store.get(late.id)!!.sent)
+        // Re-sent and accepted by a later refresh: now it is.
+        chain.broadcastError = null
+        engine.refresh(late)
+        assertTrue(store.get(late.id)!!.sent)
+    }
+
+    @Test
+    fun aFundingTheNetworkAlreadyHasCountsAsSent() = runBlocking {
+        chain.broadcastError = "timeout"
+        val r = engine.create(w, LockUnit.HOURS, 2, 50_000)
+        chain.broadcastError = "txn-already-in-mempool"
+        assertTrue(engine.refresh(r).sent)
+    }
 }

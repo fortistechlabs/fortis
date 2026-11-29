@@ -872,4 +872,9 @@
     <string name="timelock_err_service">The server would not take this transaction because it asks for a service fee. Nothing was lost: your coins are still locked and safe. Try again later.</string>
     <string name="timelock_service_fee">Plus a service fee of %1$s %2$s (the same as a Send) and the network fee. Opening the lock later costs only the network fee.</string>
     <string name="timelock_history">Your lock history</string>
+    <string name="timelock_working_make">Locking your coins…</string>
+    <string name="timelock_working_open">Opening your lock…</string>
+    <string name="timelock_working_note">Signing and sending. This can take a few seconds; the lock appears here when it is done.</string>
+    <string name="timelock_working_load">Checking your locks…</string>
+    <string name="coin_checking">Checking your coins…</string>
 </resources>

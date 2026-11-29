@@ -690,4 +690,9 @@
     <string name="timelock_err_service">Der Server hat diese Transaktion nicht angenommen, weil er eine Servicegebühr verlangt. Nichts ging verloren: Deine Coins sind weiterhin gesperrt und sicher. Versuche es später erneut.</string>
     <string name="timelock_service_fee">Dazu kommen eine Servicegebühr von %1$s %2$s (wie bei einem Senden) und die Netzwerkgebühr. Das spätere Öffnen der Sperre kostet nur die Netzwerkgebühr.</string>
     <string name="timelock_history">Dein Sperrenverlauf</string>
+    <string name="timelock_working_make">Deine Coins werden gesperrt…</string>
+    <string name="timelock_working_open">Deine Sperre wird geöffnet…</string>
+    <string name="timelock_working_note">Signieren und senden. Das kann einige Sekunden dauern; die Sperre erscheint hier, sobald sie fertig ist.</string>
+    <string name="timelock_working_load">Deine Sperren werden geprüft…</string>
+    <string name="coin_checking">Deine Coins werden geprüft…</string>
 </resources>

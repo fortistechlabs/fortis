@@ -690,4 +690,9 @@
     <string name="timelock_err_service">O servidor não aceitou esta transação porque pede uma taxa de serviço. Nada se perdeu: as suas moedas continuam bloqueadas e seguras. Tente novamente mais tarde.</string>
     <string name="timelock_service_fee">Mais uma taxa de serviço de %1$s %2$s (igual a um envio) e a taxa de rede. Abrir o bloqueio mais tarde custa apenas a taxa de rede.</string>
     <string name="timelock_history">Histórico dos seus bloqueios</string>
+    <string name="timelock_working_make">A bloquear as suas moedas…</string>
+    <string name="timelock_working_open">A abrir o seu bloqueio…</string>
+    <string name="timelock_working_note">A assinar e a enviar. Pode demorar alguns segundos; o bloqueio aparece aqui quando terminar.</string>
+    <string name="timelock_working_load">A verificar os seus bloqueios…</string>
+    <string name="coin_checking">A verificar as suas moedas…</string>
 </resources>

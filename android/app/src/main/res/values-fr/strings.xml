@@ -690,4 +690,9 @@
     <string name="timelock_err_service">Le serveur n\'a pas accepté cette transaction car il demande des frais de service. Rien n\'est perdu : vos pièces sont toujours verrouillées et en sécurité. Réessayez plus tard.</string>
     <string name="timelock_service_fee">Plus des frais de service de %1$s %2$s (comme pour un envoi) et les frais de réseau. Ouvrir le verrou plus tard ne coûte que les frais de réseau.</string>
     <string name="timelock_history">Historique de vos verrous</string>
+    <string name="timelock_working_make">Verrouillage de vos pièces…</string>
+    <string name="timelock_working_open">Ouverture de votre verrou…</string>
+    <string name="timelock_working_note">Signature et envoi. Cela peut prendre quelques secondes ; le verrou apparaît ici une fois terminé.</string>
+    <string name="timelock_working_load">Vérification de vos verrous…</string>
+    <string name="coin_checking">Vérification de vos pièces…</string>
 </resources>

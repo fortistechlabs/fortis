@@ -26,7 +26,7 @@ private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) getSt
 private fun LockRecord.toJson() = JSONObject().apply {
     put("id", id); put("wallet_id", walletId); put("chain", chain); put("seed", seed); put("index", index)
     put("locktime", locktimeSec); put("amount_sat", amountSat); put("txid", txid); put("vout", vout)
-    put("funded", funded); put("unlocked", unlocked); put("created_at", createdAt)
+    put("funded", funded); put("sent", sent); put("unlocked", unlocked); put("created_at", createdAt)
     fundingHex?.let { put("funding_hex", it) }
     unlockTxid?.let { put("unlock_txid", it) }
     unlockHex?.let { put("unlock_hex", it) }
@@ -36,7 +36,7 @@ private fun lockFromJson(o: JSONObject) = LockRecord(
     id = o.getString("id"), walletId = o.getString("wallet_id"), chain = o.getString("chain"),
     seed = o.getString("seed"), index = o.getInt("index"), locktimeSec = o.getLong("locktime"),
     amountSat = o.getLong("amount_sat"), txid = o.getString("txid"), vout = o.getInt("vout"),
-    funded = o.optBoolean("funded", false), fundingHex = o.str("funding_hex"),
+    funded = o.optBoolean("funded", false), sent = o.optBoolean("sent", false), fundingHex = o.str("funding_hex"),
     unlockTxid = o.str("unlock_txid"), unlockHex = o.str("unlock_hex"),
     unlocked = o.optBoolean("unlocked", false), createdAt = o.optLong("created_at", 0),
 )

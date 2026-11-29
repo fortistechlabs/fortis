@@ -687,4 +687,9 @@
     <string name="timelock_err_service">服务器没有接受这笔交易，因为它要求支付服务费。没有任何损失：你的币仍处于锁定状态，安全无恙。请稍后再试。</string>
     <string name="timelock_service_fee">另加 %1$s %2$s 的服务费（与发送相同）和网络费用。之后开启锁只需网络费用。</string>
     <string name="timelock_history">你的锁历史</string>
+    <string name="timelock_working_make">正在锁定你的币…</string>
+    <string name="timelock_working_open">正在开启你的锁…</string>
+    <string name="timelock_working_note">正在签名并发送。可能需要几秒钟；完成后锁会出现在这里。</string>
+    <string name="timelock_working_load">正在检查你的锁…</string>
+    <string name="coin_checking">正在检查你的币…</string>
 </resources>

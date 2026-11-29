@@ -81,11 +81,17 @@ class LockEngine(
         try {
             chain.broadcast(w.chain, hex)
         } catch (e: Exception) {
-            // Not necessarily lost (a timeout may hide a success): [refresh] re-sends it and decides.
+            // The server refusing it for the service fee is final: nothing went out, so the lock is dropped now and
+            // the user told. Anything else is not necessarily lost (a timeout may hide a success): [refresh]
+            // re-sends it and decides.
+            if (refusedForServiceFee(e)) {
+                store.delete(rec.id)
+                throw e
+            }
             return rec
         }
         w.sent(hex)
-        return rec
+        return save(rec.copy(sent = true))
     }
 
     /** Brings [r] up to date with the chain; returns the new record (or [r] unchanged). */
@@ -100,9 +106,11 @@ class LockEngine(
             val hex = r.fundingHex ?: return r
             try {
                 chain.broadcast(r.chain, hex)
+                return save(r.copy(sent = true))
             } catch (e: Exception) {
                 val known = e.message.orEmpty().contains("already", ignoreCase = true) || e.message.orEmpty().contains("known", ignoreCase = true)
-                if (!known && now() - r.createdAt > GIVE_UP_AFTER_SECS) store.delete(r.id)
+                if (known) return save(r.copy(sent = true)) // the network already has it
+                if (refusedForServiceFee(e) || (!known && now() - r.createdAt > GIVE_UP_AFTER_SECS)) store.delete(r.id)
             }
             return r
         }
@@ -154,6 +162,9 @@ class LockEngine(
         }
         return added
     }
+
+    /** The hosted server refuses a funding that pays no service fee: no retry will change that. */
+    private fun refusedForServiceFee(e: Exception): Boolean = e.message.orEmpty().contains("service fee", ignoreCase = true)
 
     private suspend fun save(r: LockRecord): LockRecord = r.also { store.put(it) }
 }

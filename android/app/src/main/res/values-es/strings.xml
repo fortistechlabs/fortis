@@ -690,4 +690,9 @@
     <string name="timelock_err_service">El servidor no aceptó esta transacción porque pide una comisión de servicio. No se perdió nada: tus monedas siguen bloqueadas y a salvo. Inténtalo de nuevo más tarde.</string>
     <string name="timelock_service_fee">Más una comisión de servicio de %1$s %2$s (igual que un envío) y la comisión de red. Abrir el bloqueo después solo cuesta la comisión de red.</string>
     <string name="timelock_history">Historial de tus bloqueos</string>
+    <string name="timelock_working_make">Bloqueando tus monedas…</string>
+    <string name="timelock_working_open">Abriendo tu bloqueo…</string>
+    <string name="timelock_working_note">Firmando y enviando. Puede tardar unos segundos; el bloqueo aparece aquí cuando termine.</string>
+    <string name="timelock_working_load">Comprobando tus bloqueos…</string>
+    <string name="coin_checking">Comprobando tus monedas…</string>
 </resources>

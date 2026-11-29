@@ -9,8 +9,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -18,7 +20,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +70,7 @@ private fun whenText(sec: Long): String = DateFormat.getDateTimeInstance(DateFor
  * Timelock tab: lock some of this wallet's coins until a time, enforced on-chain by Script (nobody, not even
  * this app, can spend them earlier), and open them once it has passed.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TimelockTab(vm: WalletViewModel) {
     val c = vm.config ?: return
@@ -77,6 +83,19 @@ internal fun TimelockTab(vm: WalletViewModel) {
     var dateSec by remember { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
+    // After a lock is made: drop focus and the keyboard, and scroll back up to the locks.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val topOfTab = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var lockMade by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lockMade) {
+        if (lockMade > 0) {
+            kotlinx.coroutines.delay(200) // after the confirm dialog has closed and handed focus back
+            focus.clearFocus()
+            keyboard?.hide()
+            topOfTab.bringIntoView()
+        }
+    }
     var understood by remember { mutableStateOf(false) }
     // Chosen coins decide the amount: the lock takes them all, less a fee reserve (the rest comes back as change).
     val lockedAmount: Long? = if (vm.coinsLocked) {
@@ -99,6 +118,14 @@ internal fun TimelockTab(vm: WalletViewModel) {
             kotlinx.coroutines.delay(30_000)
         }
     }
+
+    // The top of the tab: a made lock scrolls back to here.
+    Box(Modifier.fillMaxWidth().height(1.dp).bringIntoViewRequester(topOfTab))
+
+    // Something is happening: a pulsing lock and a spinner, so it is clear the app is working before the lock appears.
+    // Making or opening a lock: a popup in the middle of the screen, wherever the tab is scrolled to.
+    if (vm.timelockBusy) WorkingLockDialog(stringResource(if (vm.timelockCreating) R.string.timelock_working_make else R.string.timelock_working_open))
+    else if (vm.timelockLoading && vm.timelocks.isEmpty()) WorkingLock(stringResource(R.string.timelock_working_load), note = null)
 
     // Locks still to come (waiting, ready, or opening) sit at the top; finished ones go to the history at the bottom.
     val done = vm.timelocks.filter { stateOf(it, vm.timelockMedian) == LockState.UNLOCKED }
@@ -198,6 +225,7 @@ internal fun TimelockTab(vm: WalletViewModel) {
                         review = false
                         if (u != null && n != null) vm.createTimelock(u, n, amountSat) else dateSec?.let { vm.createTimelockAt(it, amountSat) }
                         amount = ""; count = ""; dateSec = null
+                        lockMade++
                     },
                     enabled = understood,
                 ) { Text(stringResource(R.string.timelock_confirm), color = if (understood) Fx.signal else Fx.textFaint) }
@@ -392,5 +420,60 @@ private fun TxLink(label: String, txid: String, chain: String, network: String) 
     ) {
         Text(label, style = FxType.meta, color = Fx.textDim)
         Text(txid.take(10) + "\u2026", style = FxType.meta.copy(fontFamily = com.fortis.wallet.ui.theme.Mono), color = if (url != null) Fx.signal else Fx.text)
+    }
+}
+
+/** "Working": a pulsing padlock beside a spinner and what is being done. Shown while a lock is made or opened. */
+@Composable
+private fun WorkingLock(text: String, note: String? = stringResource(R.string.timelock_working_note)) {
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "lock-working")
+    val alpha by pulse.animateFloat(
+        initialValue = 1f, targetValue = 0.25f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(700),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "lock-working-alpha",
+    )
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fx.s3)) {
+            Text("\uD83D\uDD12", style = FxType.balance, modifier = Modifier.graphicsLayer { this.alpha = alpha })
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Fx.signal,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(text, color = Fx.text, fontWeight = FontWeight.SemiBold)
+                note?.let { Text(it, style = FxType.meta, color = Fx.textDim) }
+            }
+        }
+    }
+}
+
+/** A popup that cannot be dismissed while a lock is made or opened: the pulsing padlock, a spinner and what is happening. */
+@Composable
+private fun WorkingLockDialog(text: String) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    ) {
+        Column(
+            Modifier.clip(RoundedCornerShape(Fx.rSm)).background(Fx.panel).border(1.dp, Fx.control, RoundedCornerShape(Fx.rSm)).padding(Fx.s4),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Fx.s3),
+        ) {
+            val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "lock-dialog")
+            val alpha by pulse.animateFloat(
+                initialValue = 1f, targetValue = 0.25f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(700),
+                    androidx.compose.animation.core.RepeatMode.Reverse,
+                ),
+                label = "lock-dialog-alpha",
+            )
+            Text("\uD83D\uDD12", style = FxType.balance, modifier = Modifier.graphicsLayer { this.alpha = alpha })
+            androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp, color = Fx.signal)
+            Text(text, color = Fx.text, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(stringResource(R.string.timelock_working_note), style = FxType.meta, color = Fx.textDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }

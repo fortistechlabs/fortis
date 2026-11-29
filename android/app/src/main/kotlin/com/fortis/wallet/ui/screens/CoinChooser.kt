@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,9 +53,13 @@ internal fun CoinChooser(vm: WalletViewModel, walletId: String? = null, chainOve
     // The ticks made in the popup, kept only when Confirm is pressed.
     var draft by remember { mutableStateOf(setOf<String>()) }
     // Re-read after every payment, so spent coins leave the list.
-    val coins by produceState(emptyList<uniffi.wallet_ffi.WalletUtxo>(), vm.selectedId, vm.sentCount, on, walletId) {
+    // null while the coins are being read: the popup says so instead of looking empty.
+    val loadedCoins by produceState<List<uniffi.wallet_ffi.WalletUtxo>?>(null, vm.selectedId, vm.sentCount, on, walletId) {
+        value = null
         value = if (on) runCatching { vm.listCoins(walletId) }.getOrDefault(emptyList()) else emptyList()
     }
+    val coins = loadedCoins ?: emptyList()
+    val checking = on && loadedCoins == null
     val live = coins.map(::coinKey).toSet()
     val ticked = picked.intersect(live)
     LaunchedEffect(on, ticked, coins) {
@@ -100,7 +106,14 @@ internal fun CoinChooser(vm: WalletViewModel, walletId: String? = null, chainOve
                         verticalArrangement = Arrangement.spacedBy(Fx.s1),
                     ) {
                         Text(stringResource(R.string.coin_control_help), style = FxType.meta, color = Fx.textDim)
-                        if (coins.isEmpty()) Text(stringResource(R.string.coin_none), style = FxType.meta, color = Fx.warn)
+                        if (checking) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fx.s3)) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Fx.signal,
+                                )
+                                Text(stringResource(R.string.coin_checking), color = Fx.text)
+                            }
+                        } else if (coins.isEmpty()) Text(stringResource(R.string.coin_none), style = FxType.meta, color = Fx.warn)
                         for (u in coins) {
                             val k = coinKey(u)
                             Row(
@@ -130,7 +143,7 @@ internal fun CoinChooser(vm: WalletViewModel, walletId: String? = null, chainOve
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2)) {
                         GhostButton(stringResource(R.string.coin_cancel), Modifier.weight(1f), onClick = cancel)
-                        PrimaryButton(stringResource(R.string.coin_confirm), Modifier.weight(1f), enabled = draftLive.isNotEmpty()) {
+                        PrimaryButton(stringResource(R.string.coin_confirm), Modifier.weight(1f), enabled = draftLive.isNotEmpty() && !checking) {
                             vm.setCoinControl(true, draftLive); open = false
                         }
                     }

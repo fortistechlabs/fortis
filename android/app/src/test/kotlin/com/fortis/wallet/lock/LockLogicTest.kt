@@ -156,8 +156,10 @@ class LockLogicTest {
         // With the chain's time unknown nothing is ready, and the earliest time is the next.
         val u = lockSummary(listOf(rec("a", locktime = now - 5)), null)!!
         assertEquals(0, u.readyCount); assertEquals(now - 5, u.nextUnlockSec)
-        // A funding not yet seen still counts (the coins already left the wallet).
-        assertEquals(20_000L, lockSummary(listOf(rec("f", funded = false).copy(amountSat = 20_000)), now)!!.lockedSat)
+        // A funding sent but not yet seen counts (its coins already left the wallet); one never sent does not.
+        assertEquals(20_000L, lockSummary(listOf(rec("f", funded = false).copy(amountSat = 20_000, sent = true)), now)!!.lockedSat)
+        assertNull(lockSummary(listOf(rec("f", funded = false).copy(amountSat = 20_000)), now))
+        assertEquals(30_000L, lockSummary(listOf(rec("a").copy(amountSat = 30_000), rec("f", funded = false).copy(amountSat = 20_000)), now)!!.lockedSat)
     }
 
     @Test

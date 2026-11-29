@@ -1396,6 +1396,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A lock is being made or opened: the screen disables its buttons. */
     var timelockBusy by mutableStateOf(false); private set
+    /** What the busy lock work is: a new lock being made (true) or one being opened (false). Drives the screen's spinner text. */
+    var timelockCreating by mutableStateOf(false); private set
+    /** The locks are being read against the chain (the Timelock tab shows a spinner while its list is still empty). */
+    var timelockLoading by mutableStateOf(false); private set
     var timelockError by mutableStateOf<String?>(null)
     /** The lock the error belongs to (an unlock that failed), or null when it belongs to the lock form. The screen
      *  shows the error under the button that threw it. */
@@ -1473,7 +1477,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             // The marker is the one OP_RETURN: on BTC 100 bytes, so the funding can't be replayed on XBT.
             // The hosted server refuses a broadcast that pays no service fee, so a lock's funding pays the same
             // fee a Send does (opening it later needs none: its coins already paid).
-            val serviceFee = status?.pricing?.let {
+            // Read from the backend now: the screen's status can be empty for a moment after unlocking, and a
+            // funding built without the fee would be refused.
+            val serviceFee = (b.servicePricing() ?: status?.pricing)?.let {
                 uniffi.wallet_ffi.ServiceFee(it.address, it.bps.toUInt(), it.floorSat.toULong(), it.capSat.toULong())
             }
             val p = s.view.planPayment(
@@ -1524,7 +1530,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTimelocks() {
         val w = config?.takeIf { timelockOffered(it) } ?: return
         viewModelScope.launch {
-            val s = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: return@launch
+            // What is saved on this phone shows at once; the chain's answer updates it a moment later.
+            if (selectedId == w.id) {
+                timelocks = com.fortis.wallet.lock.sortedForList(fortis.lockStore.all().filter { it.walletId == w.id })
+            }
+            timelockLoading = true
+            val s = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) }
+            if (s == null) { timelockLoading = false; return@launch }
             val engine = lockEngine(w, s)
             timelockLock.withLock { // one pass at a time: two could both open the same lock
                 runCatching {
@@ -1540,6 +1552,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             if (selectedId == w.id) {
                 timelocks = com.fortis.wallet.lock.sortedForList(fortis.lockStore.all().filter { it.walletId == w.id })
             }
+            timelockLoading = false
         }
     }
 
@@ -1557,7 +1570,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         val w = config?.takeIf { timelockOffered(it) } ?: return
         if (timelockBusy) return
-        timelockBusy = true; timelockError = null; timelockErrorId = null
+        timelockBusy = true; timelockCreating = true; timelockError = null; timelockErrorId = null
         viewModelScope.launch {
             try {
                 val s = withContext(Dispatchers.Default) { ensureSession(w.id) } ?: error(str(R.string.timelock_err_locked))
@@ -1565,6 +1578,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 timelockError = timelockMessage(e)
             } finally {
+                // The new lock is in the list before the spinner goes, so there is no empty moment between them.
+                if (selectedId == w.id) {
+                    timelocks = com.fortis.wallet.lock.sortedForList(fortis.lockStore.all().filter { it.walletId == w.id })
+                }
                 timelockBusy = false
                 refreshTimelocks()
                 refresh()
@@ -1586,7 +1603,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun unlockTimelock(id: String) {
         val w = config?.takeIf { timelockOffered(it) } ?: return
         if (timelockBusy) return
-        timelockBusy = true; timelockError = null; timelockErrorId = null
+        timelockBusy = true; timelockCreating = false; timelockError = null; timelockErrorId = null
         viewModelScope.launch {
             try {
                 val rec = fortis.lockStore.get(id)?.takeIf { it.walletId == w.id } ?: return@launch
@@ -3083,7 +3100,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         s.setIndices(c.nextReceive, c.nextChange)
         val opReturn = if (replayProtect && c.chain == "btc" && !sweep)
             com.fortis.wallet.wallet.randomBytes(100) else null
-        val serviceFee = status?.pricing?.let {
+        // From the backend now: the screen's status can be empty for a moment after unlocking.
+        val serviceFee = (b.servicePricing() ?: status?.pricing)?.let {
             uniffi.wallet_ffi.ServiceFee(it.address, it.bps.toUInt(), it.floorSat.toULong(), it.capSat.toULong())
         }
         val plan = if (sweep) s.view.planSweep(utxos, to, feerate.toULong(), 1u, serviceFee)

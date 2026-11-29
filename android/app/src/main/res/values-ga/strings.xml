@@ -881,4 +881,9 @@
     <string name="timelock_err_service">Níor ghlac an freastalaí leis an idirbheart seo toisc go n-iarrann sé táille seirbhíse. Níor cailleadh aon rud: tá do bhoinn faoi ghlas agus slán fós. Bain triail eile as níos déanaí.</string>
     <string name="timelock_service_fee">Móide táille seirbhíse de %1$s %2$s (mar a bhíonn le Seoladh) agus an táille líonra. Ní chosnaíonn glas a oscailt ina dhiaidh sin ach an táille líonra.</string>
     <string name="timelock_history">Stair do ghlas</string>
+    <string name="timelock_working_make">Do bhoinn á gcur faoi ghlas…</string>
+    <string name="timelock_working_open">Do ghlas á oscailt…</string>
+    <string name="timelock_working_note">Ag síniú agus ag seoladh. D\'fhéadfadh cúpla soicind a thógáil; taispeánfar an glas anseo nuair a bheidh sé déanta.</string>
+    <string name="timelock_working_load">Do ghlais á seiceáil…</string>
+    <string name="coin_checking">Do bhoinn á seiceáil…</string>
 </resources>

@@ -63,6 +63,10 @@ interface Backend {
     suspend fun utxos(minConf: UInt): List<WalletUtxo>
 
     suspend fun feerateSatVb(confTarget: Int): ULong
+
+    /** The hosted server's service-fee terms, read now (not from the screen's last status), or null when this
+     *  backend charges none (an own server). A payment that must pay the fee asks for it here. */
+    suspend fun servicePricing(): ServicePricing? = null
     suspend fun history(count: Int): List<HistoryEntry>
     suspend fun broadcast(rawHex: String): String
 

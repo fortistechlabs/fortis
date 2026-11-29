@@ -590,6 +590,8 @@ class EsploraBackend(
         out
     }
 
+    override suspend fun servicePricing(): ServicePricing? { loadPricing(); return pricing }
+
     private suspend fun loadPricing() {
         val url = pricingUrl ?: return
         if (pricing != null) return

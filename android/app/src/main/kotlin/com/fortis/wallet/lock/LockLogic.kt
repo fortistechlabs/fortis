@@ -72,6 +72,8 @@ data class LockRecord(
     val vout: Int,
     /** The funding is on the chain (or at least seen). */
     val funded: Boolean = false,
+    /** The funding broadcast went out (the server took it). Until then the coins are still in the wallet. */
+    val sent: Boolean = false,
     /** The signed funding tx, saved before it is broadcast so it can be re-sent as it was. */
     val fundingHex: String? = null,
     val unlockTxid: String? = null,
@@ -112,7 +114,14 @@ data class LockSummary(
 
 /** The summary of [all] (one wallet's locks) by the chain's median time [medianTime]; null when nothing is locked. */
 fun lockSummary(all: List<LockRecord>, medianTime: Long?): LockSummary? {
-    val held = all.filter { stateOf(it, medianTime) in setOf(LockState.FUNDING, LockState.LOCKED, LockState.READY) }
+    // A funding counts once it went out (its coins have left the wallet); one that has not is not locked.
+    val held = all.filter {
+        when (stateOf(it, medianTime)) {
+            LockState.FUNDING -> it.sent
+            LockState.LOCKED, LockState.READY -> true
+            else -> false
+        }
+    }
     if (held.isEmpty()) return null
     val notOpen = held.filter { stateOf(it, medianTime) != LockState.READY }
     return LockSummary(
