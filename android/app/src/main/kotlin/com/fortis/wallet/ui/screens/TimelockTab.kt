@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -286,32 +287,41 @@ private fun BackupButton(vm: WalletViewModel, r: LockRecord) {
         AlertDialog(
             onDismissRequest = { backup = null },
             containerColor = Fx.panel,
-            title = { Text(stringResource(R.string.timelock_backup_title), color = Fx.text) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Fx.s2)) {
-                    Text(stringResource(R.string.timelock_backup_note), style = FxType.meta, color = Fx.textDim)
-                    Text(t, style = FxType.meta.copy(fontFamily = com.fortis.wallet.ui.theme.Mono), color = Fx.text)
-                }
-            },
-            confirmButton = {
-                TextButton({
-                    ctx.startActivity(
-                        android.content.Intent.createChooser(
-                            android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, t) },
-                            null,
-                        ),
-                    )
-                }) { Text(stringResource(R.string.timelock_backup_share), color = Fx.signal) }
-            },
-            dismissButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    Row {
-                        TextButton({ copyToClipboard(ctx, "timelock descriptor", b.descriptor) }) { Text(stringResource(R.string.timelock_backup_copy_descriptor), color = Fx.text) }
-                        TextButton({ copyToClipboard(ctx, "timelock backup", t) }) { Text(stringResource(R.string.timelock_backup_copy), color = Fx.text) }
+            // A visible X beside the title closes it (tapping outside also does).
+            title = {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.timelock_backup_title), color = Fx.text, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.IconButton({ backup = null }) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.timelock_backup_close), tint = Fx.text)
                     }
-                    TextButton({ backup = null }) { Text(stringResource(R.string.timelock_backup_close), color = Fx.text) }
                 }
             },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Fx.s3)) {
+                    Column(
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(Fx.s2),
+                    ) {
+                        Text(stringResource(R.string.timelock_backup_note), style = FxType.meta, color = Fx.textDim)
+                        Text(t, style = FxType.meta.copy(fontFamily = com.fortis.wallet.ui.theme.Mono), color = Fx.text)
+                    }
+                    GhostButton(stringResource(R.string.timelock_backup_copy_descriptor), Modifier.fillMaxWidth()) {
+                        copyToClipboard(ctx, "timelock descriptor", b.descriptor)
+                    }
+                    GhostButton(stringResource(R.string.timelock_backup_copy), Modifier.fillMaxWidth()) {
+                        copyToClipboard(ctx, "timelock backup", t)
+                    }
+                    PrimaryButton(stringResource(R.string.timelock_backup_share), Modifier.fillMaxWidth()) {
+                        ctx.startActivity(
+                            android.content.Intent.createChooser(
+                                android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, t) },
+                                null,
+                            ),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
         )
     }
 }

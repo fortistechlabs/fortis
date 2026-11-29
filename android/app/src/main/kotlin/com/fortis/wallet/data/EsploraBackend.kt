@@ -652,17 +652,11 @@ class EsploraBackend(
 
     override suspend fun balances(): Balances {
         val u = scan()
-        return Balances(
-            confirmedSat = u.filter { it.confirmations >= 1u }.sumOf { it.valueSat.toLong() },
-            pendingSat = u.filter { it.confirmations < 1u }.sumOf { it.valueSat.toLong() },
-        )
+        return balancesOf(u)
     }
 
-    private fun balancesFrom(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0) = Balances(
-        confirmedSat = u.filter { it.confirmations >= 1u }.sumOf { it.valueSat.toLong() } + unlistedSat,
-        pendingSat = u.filter { it.confirmations < 1u }.sumOf { it.valueSat.toLong() },
-        serverDegraded = serverDegraded,
-    )
+    private fun balancesFrom(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0) =
+        balancesOf(u, serverDegraded, unlistedSat)
 
     /** [balances] and [history] from the exact same [batchSnapshot] call,
      *  instead of two separate suspend calls that each independently hit the
@@ -685,7 +679,7 @@ class EsploraBackend(
     }
 
     override suspend fun utxos(minConf: UInt): List<WalletUtxo> =
-        scan(force = true).filter { it.confirmations >= minConf }
+        spendableCoins(scan(force = true), minConf)
 
     private var prices: Map<String, Double>? = null
     private var pricesAt = 0L
@@ -784,3 +778,23 @@ internal fun unlistedSat(r: JSONObject, asked: Set<String>): Long {
     }
     return sum
 }
+
+
+/**
+ * Change from a send you made, still waiting for its first block, is yours at once: you signed the
+ * transaction it comes from and only your own wallet makes change addresses. It counts in the balance and
+ * can be spent before that send confirms. Money other people sent you is not counted until it is in a block.
+ */
+internal fun isOwnPendingChange(u: WalletUtxo): Boolean = u.isChange && u.confirmations < 1u
+
+/** The balance: confirmed coins plus your own pending change; [Balances.pendingSat] is only what others sent. */
+internal fun balancesOf(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0) = Balances(
+    confirmedSat = u.filter { it.confirmations >= 1u || isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() } + unlistedSat,
+    pendingSat = u.filter { it.confirmations < 1u && !isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() },
+    serverDegraded = serverDegraded,
+)
+
+/** The coins a payment may spend: those with [minConf] confirmations, and (when a confirmation is asked
+ *  for at all) your own pending change, which is as good as confirmed. */
+internal fun spendableCoins(u: List<WalletUtxo>, minConf: UInt): List<WalletUtxo> =
+    u.filter { it.confirmations >= minConf || (minConf == 1u && isOwnPendingChange(it)) }

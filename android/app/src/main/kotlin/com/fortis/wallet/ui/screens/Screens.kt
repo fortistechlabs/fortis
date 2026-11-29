@@ -1657,7 +1657,8 @@ internal fun HistoryList(
             } else if (h.send && !h.failed) {
                 val total = kotlin.math.abs(h.amountSat)
                 val fee = h.feeSat.coerceIn(0L, total)
-                LedgerLine(stringResource(R.string.history_row_sent), satText(total - fee))
+                // A lock is not a payment: the coins are still yours, held by the chain until the time.
+                LedgerLine(stringResource(if (h.lockedUntil != null) R.string.history_row_locked else R.string.history_row_sent), satText(total - fee))
                 if (fee > 0L) {
                     LedgerLine(stringResource(if (h.lightning) R.string.history_row_fee_routing else R.string.history_ledger_network), "+" + satText(fee))
                     LedgerLine(stringResource(R.string.history_row_left_wallet), satText(total), total = true)

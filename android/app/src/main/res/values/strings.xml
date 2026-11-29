@@ -788,9 +788,10 @@
     <string name="history_ledger_share">Fortis share</string>
     <string name="history_ledger_share_waived">0 sat (waived)</string>
     <string name="history_row_sent">Sent</string>
+    <string name="history_row_locked">Locked</string>
     <string name="history_row_received">Received</string>
     <string name="history_row_fee_routing">Routing fee (to Lightning nodes)</string>
-    <string name="history_row_left_wallet">Left this wallet</string>
+    <string name="history_row_left_wallet">Total sent</string>
     <string name="history_row_fees_taken">Fees taken</string>
     <string name="history_row_balance_after">Balance after</string>
     <string name="history_row_time">Time</string>
