@@ -173,7 +173,8 @@ class LockEngineTest {
         assertEquals(u.unlockTxid, saved!!.unlockTxid)
         assertEquals(LockState.UNLOCKING, stateOf(u, chain.median))
         assertEquals(listOf("unlockhex-0-2400"), chain.broadcasts.takeLast(1))
-        // Confirmed later:
+        // Confirmed later: the chain no longer lists the coins as unspent, and says they were spent.
+        chain.outs.remove("${r.txid}:${r.vout}")
         chain.spent += "${r.txid}:${r.vout}"
         assertTrue(engine.refresh(u).unlocked)
     }
@@ -220,5 +221,37 @@ class LockEngineTest {
         chain.spent += "h1:1"
         engine.restore(w, listOf("h1"))
         assertTrue(store.all().single().unlocked)
+    }
+
+    // An XBT index answers "spent or unknown" for an output it has not seen in a block, which
+    // spendConfirmed reads as spent: a lock still in the mempool must never be shown as opened.
+    @Test
+    fun aFundingStillInTheMempoolIsNotReadAsOpened() = runBlocking {
+        val r = engine.create(w, LockUnit.HOURS, 2, 50_000)
+        chain.outs["${r.txid}:${r.vout}"] = TxOutInfo(50_000, "spk", 0) // seen, 0 confirmations
+        chain.spent += "${r.txid}:${r.vout}" // what the index says for an unconfirmed output
+        val now = engine.refresh(engine.refresh(r)) // the second refresh is the one that asks about a spend
+        assertTrue(now.funded)
+        assertFalse(now.unlocked)
+        assertEquals(LockState.LOCKED, stateOf(now, chain.median))
+    }
+
+    @Test
+    fun aLockWronglyMarkedOpenWhileItsCoinsAreStillThereIsPutRight() = runBlocking {
+        val r = fundedLock()
+        val wrong = store.put(r.copy(unlocked = true)).let { r.copy(unlocked = true) }
+        chain.spent += "${r.txid}:${r.vout}"
+        val now = engine.refresh(wrong)
+        assertFalse(now.unlocked)
+        assertFalse(store.all().single().unlocked)
+    }
+
+    @Test
+    fun aRestoredLockWhoseCoinsAreStillThereIsNotOpen() = runBlocking {
+        chain.txs["h2"] = "lock:0:1900007200:50000"
+        chain.outs["h2:1"] = TxOutInfo(50_000, "spk", 0)
+        chain.spent += "h2:1"
+        engine.restore(w, listOf("h2"))
+        assertFalse(store.all().single().unlocked)
     }
 }

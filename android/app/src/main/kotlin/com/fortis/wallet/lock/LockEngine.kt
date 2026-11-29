@@ -87,7 +87,10 @@ class LockEngine(
 
     /** Brings [r] up to date with the chain; returns the new record (or [r] unchanged). */
     suspend fun refresh(r: LockRecord): LockRecord {
-        if (r.unlocked) return r
+        // Coins that are still there (unspent, even if unconfirmed) are not opened. A chain server can answer
+        // "spent or unknown" for an output it has not seen in a block, which must never read as opened.
+        val stillThere = chain.txout(r.chain, r.txid, r.vout) != null
+        if (r.unlocked) return if (stillThere) save(r.copy(unlocked = false)) else r
         if (!r.funded) {
             val out = chain.txout(r.chain, r.txid, r.vout)
             if (out != null) return save(r.copy(funded = true, fundingHex = null))
@@ -100,7 +103,7 @@ class LockEngine(
             }
             return r
         }
-        if (chain.spendConfirmed(r.chain, r.txid, r.vout)) return save(r.copy(unlocked = true, unlockHex = null))
+        if (!stillThere && chain.spendConfirmed(r.chain, r.txid, r.vout)) return save(r.copy(unlocked = true, unlockHex = null))
         return r
     }
 
@@ -136,7 +139,7 @@ class LockEngine(
                 val id = "$txid:${f.vout}"
                 store.bumpIndex(w.seed, w.chain, f.index)
                 if (store.get(id) != null) continue
-                val spent = chain.spendConfirmed(w.chain, txid, f.vout)
+                val spent = chain.txout(w.chain, txid, f.vout) == null && chain.spendConfirmed(w.chain, txid, f.vout)
                 store.put(
                     LockRecord(
                         id = id, walletId = w.walletId, chain = w.chain, seed = w.seed, index = f.index, locktimeSec = f.locktime,
