@@ -696,6 +696,7 @@
     <string name="confirm_transfer_arrives">Tagann i Lightning ≈</string>
     <string name="transfer_nothing_to_move">Níl aon rud le haistriú go fóill: níl aon bitcoin deimhnithe sa sparán seo.</string>
     <string name="transfer_more_than_balance">Níos mó ná mar a choinníonn an sparán seo.</string>
+    <string name="transfer_over_max">An iomarca le haghaidh aistrithe amháin: is é %1$s an méid is mó is féidir a chur isteach i Lightning in aon uair amháin. Bog an méid sin ar dtús, ansin an chuid eile.</string>
     <string name="transfer_no_channel_balance">Níl aon rud le haistriú go fóill: ní féidir ach airgead i do chainéal féin a aistriú ar-slabhra. Ní féidir airgead atá coinnithe ag Fortis a aistriú ar-slabhra go fóill.</string>
     <string name="ln_account_withdrawn">Aistrithe ar-slabhra</string>
     <string name="transfer_from_account">Tógtha ón iarmhéid atá coinnithe ag Fortis; seolann Fortis ar-slabhra é.</string>
@@ -886,4 +887,10 @@
     <string name="timelock_working_note">Ag síniú agus ag seoladh. D\'fhéadfadh cúpla soicind a thógáil; taispeánfar an glas anseo nuair a bheidh sé déanta.</string>
     <string name="timelock_working_load">Do ghlais á seiceáil…</string>
     <string name="coin_checking">Do bhoinn á seiceáil…</string>
+    <string name="ln_err_channel_exists">Tá cainéal á oscailt cheana, mar sin tá an t-airgead ann agus ní féidir é a thabhairt ar ais mar seo. Fan go mbeidh sé oscailte, ansin úsáid Bog ar an slabhra.</string>
+    <string name="transfer_cancel_button">Cealaigh agus fill ar mo sparán</string>
+    <string name="transfer_cancel_title">An ndéanfar an taisce seo a thabhairt ar ais?</string>
+    <string name="transfer_cancel_body">Tá %1$s ag fanacht le dul isteach i Lightning. Má chealaíonn tú, fillfidh sé ar do sparán ar-slabhra, lúide táille ghnáth líonra. Ní chailltear faic. Is féidir leat é a bhogadh arís níos déanaí.</string>
+    <string name="transfer_cancel_confirm">Tabhair ar ais</string>
+    <string name="transfer_cancel_keep">Lean ort ag fanacht</string>
 </resources>

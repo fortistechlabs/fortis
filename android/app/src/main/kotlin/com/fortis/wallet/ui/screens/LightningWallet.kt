@@ -1174,6 +1174,7 @@ fun lnErrorText(e: com.fortis.wallet.lightning.LnFfiError, get: (Int, Array<out 
             r == "insufficient_channel" -> R.string.ln_err_insufficient_channel
             r == "no_channel" -> R.string.ln_err_no_channel
             r == "channel_opening" -> R.string.ln_err_channel_opening
+            r == "channel_exists" -> R.string.ln_err_channel_exists
             r == "Payment failed" -> R.string.ln_err_payment_failed
             r == "lnurl_description_hash" -> R.string.ln_err_lnurl_hash
             r.startsWith("lnurl ") -> R.string.ln_err_lnurl_service

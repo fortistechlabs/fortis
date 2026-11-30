@@ -565,6 +565,7 @@
     <string name="confirm_transfer_arrives">Llega a Lightning ≈</string>
     <string name="transfer_nothing_to_move">Aún no hay nada que mover: esta cartera no tiene bitcoin confirmados.</string>
     <string name="transfer_more_than_balance">Más de lo que tiene esta cartera.</string>
+    <string name="transfer_over_max">Demasiado para un solo movimiento: %1$s es lo máximo que puede pasar a Lightning de una vez. Mueve primero esa cantidad y luego el resto.</string>
     <string name="transfer_no_channel_balance">Aún no hay nada que mover: solo el dinero de tu propio canal puede moverse on-chain. El dinero custodiado por Fortis todavía no.</string>
     <string name="ln_account_withdrawn">Movido a on-chain</string>
     <string name="transfer_from_account">Del saldo custodiado por Fortis; Fortis lo envía on-chain.</string>
@@ -695,4 +696,10 @@
     <string name="timelock_working_note">Firmando y enviando. Puede tardar unos segundos; el bloqueo aparece aquí cuando termine.</string>
     <string name="timelock_working_load">Comprobando tus bloqueos…</string>
     <string name="coin_checking">Comprobando tus monedas…</string>
+    <string name="ln_err_channel_exists">Ya se está abriendo un canal, así que el dinero está dentro y no se puede devolver así. Espera a que se abra y usa Mover a la cadena.</string>
+    <string name="transfer_cancel_button">Cancelar y devolver a mi cartera</string>
+    <string name="transfer_cancel_title">¿Devolver este depósito?</string>
+    <string name="transfer_cancel_body">%1$s esperan para entrar en Lightning. Al cancelar vuelven a tu cartera on-chain, menos una comisión de red normal. No se pierde nada. Puedes moverlo de nuevo más tarde.</string>
+    <string name="transfer_cancel_confirm">Devolver</string>
+    <string name="transfer_cancel_keep">Seguir esperando</string>
 </resources>

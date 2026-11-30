@@ -562,6 +562,7 @@
     <string name="confirm_transfer_arrives">閃電錢包到帳約</string>
     <string name="transfer_nothing_to_move">暫無可轉移的資金：此錢包沒有已確認的比特幣。</string>
     <string name="transfer_more_than_balance">超過此錢包的餘額。</string>
+    <string name="transfer_over_max">單次轉入金額過大：一次最多只能轉入 %1$s 到閃電網絡。請先轉這部分，再轉其餘的。</string>
     <string name="transfer_no_channel_balance">暫無可轉移的資金：只有你自己通道中的資金可以轉到鏈上。由 Fortis 代管的資金暫不支援。</string>
     <string name="ln_account_withdrawn">已轉到鏈上</string>
     <string name="transfer_from_account">從 Fortis 代管的餘額中轉出，由 Fortis 發送到鏈上。</string>
@@ -692,4 +693,10 @@
     <string name="timelock_working_note">正在簽名並傳送。可能需要幾秒鐘；完成後鎖會出現在這裡。</string>
     <string name="timelock_working_load">正在檢查你的鎖…</string>
     <string name="coin_checking">正在檢查你的幣…</string>
+    <string name="ln_err_channel_exists">通道正在開啟，資金已在其中，無法這樣退回。請等通道開啟後，再使用「轉到鏈上」。</string>
+    <string name="transfer_cancel_button">取消並退回我的錢包</string>
+    <string name="transfer_cancel_title">退回這筆存款？</string>
+    <string name="transfer_cancel_body">%1$s 正在等待進入閃電網絡。取消後，它會退回你的鏈上錢包，只扣除正常的網絡費用。不會有任何損失，之後可以再次轉入。</string>
+    <string name="transfer_cancel_confirm">退回</string>
+    <string name="transfer_cancel_keep">繼續等待</string>
 </resources>

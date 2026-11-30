@@ -562,6 +562,7 @@
     <string name="confirm_transfer_arrives">闪电钱包到账约</string>
     <string name="transfer_nothing_to_move">暂无可转移的资金：此钱包没有已确认的比特币。</string>
     <string name="transfer_more_than_balance">超过此钱包的余额。</string>
+    <string name="transfer_over_max">单次转入金额过大：一次最多只能转入 %1$s 到闪电网络。请先转这部分，再转其余的。</string>
     <string name="transfer_no_channel_balance">暂无可转移的资金：只有你自己通道中的资金可以转到链上。由 Fortis 代管的资金暂不支持。</string>
     <string name="ln_account_withdrawn">已转到链上</string>
     <string name="transfer_from_account">从 Fortis 代管的余额中转出，由 Fortis 发送到链上。</string>
@@ -692,4 +693,10 @@
     <string name="timelock_working_note">正在签名并发送。可能需要几秒钟；完成后锁会出现在这里。</string>
     <string name="timelock_working_load">正在检查你的锁…</string>
     <string name="coin_checking">正在检查你的币…</string>
+    <string name="ln_err_channel_exists">通道正在开启，资金已在其中，无法这样退回。请等通道开启后，再使用“转到链上”。</string>
+    <string name="transfer_cancel_button">取消并退回我的钱包</string>
+    <string name="transfer_cancel_title">退回这笔存款？</string>
+    <string name="transfer_cancel_body">%1$s 正在等待进入闪电网络。取消后，它会退回你的链上钱包，只扣除正常的网络费用。不会有任何损失，之后可以再次转入。</string>
+    <string name="transfer_cancel_confirm">退回</string>
+    <string name="transfer_cancel_keep">继续等待</string>
 </resources>

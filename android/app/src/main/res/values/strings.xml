@@ -687,6 +687,13 @@
     <string name="confirm_transfer_arrives">Arrives in Lightning ≈</string>
     <string name="transfer_nothing_to_move">Nothing to move yet: this wallet has no confirmed bitcoin.</string>
     <string name="transfer_more_than_balance">More than this wallet holds.</string>
+    <string name="ln_err_channel_exists">A channel is already opening, so the money is in it and can\'t be returned this way. Wait for it to open, then use Move to on-chain.</string>
+    <string name="transfer_cancel_button">Cancel and return to my wallet</string>
+    <string name="transfer_cancel_title">Return this deposit?</string>
+    <string name="transfer_cancel_body">%1$s is waiting to go into Lightning. Cancelling sends it back to your on-chain wallet, less a normal network fee. Nothing is lost. You can move it again later.</string>
+    <string name="transfer_cancel_confirm">Return it</string>
+    <string name="transfer_cancel_keep">Keep waiting</string>
+    <string name="transfer_over_max">Too much for one move: %1$s is the most that can go into Lightning at once. Move that first, then the rest.</string>
     <string name="transfer_no_channel_balance">Nothing to move yet: only money in your own channel can be moved on-chain. Money held by Fortis can’t be moved on-chain yet.</string>
     <string name="ln_account_withdrawn">Moved on-chain</string>
     <string name="transfer_from_account">Taken from the balance held by Fortis; Fortis sends it on-chain.</string>

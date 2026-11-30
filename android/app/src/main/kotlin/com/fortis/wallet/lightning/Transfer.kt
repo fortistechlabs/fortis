@@ -157,6 +157,16 @@ enum class TransitAction { Wait, Open, SpliceIn }
 /** Margin left in transit for the open / splice fee. */
 fun channelFeeMarginSat(feerateSatVb: Long): Long = maxOf(500L, 2 * CHANNEL_TX_VBYTES * feerateSatVb)
 
+/** The channel the node opens from [spendableSat] in transit: all of it less the fee margin, but never more than
+ *  the LSP's channel maximum (it refuses a bigger open, and the try would repeat for ever: found live 2026-11-30). */
+fun openAmountSat(spendableSat: Long, feerateSatVb: Long, channelMaxSat: Long): Long =
+    minOf(spendableSat - channelFeeMarginSat(feerateSatVb), channelMaxSat)
+
+/** The most one move to Lightning may carry: what one channel can hold. */
+fun maxMoveInSat(channelMaxSat: Long): Long = channelMaxSat
+
+fun moveInOverMax(amountSat: Long, channelMaxSat: Long): Boolean = amountSat > maxMoveInSat(channelMaxSat)
+
 fun transitAction(spendableSat: Long, channel: uniffi.wallet_ffi.LnChannelState, feerateSatVb: Long): TransitAction {
     val usable = spendableSat - channelFeeMarginSat(feerateSatVb)
     return when (channel) {

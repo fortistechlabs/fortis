@@ -49,6 +49,34 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
                     Text(stringResource(R.string.transfer_pending), style = FxType.meta, color = Fx.good)
                 com.fortis.wallet.lightning.MoveInNotice.None -> {}
             }
+            if (moving) {
+                // A deposit that is not a channel yet (found live 2026-11-30: one the LSP refused) can be taken back.
+                val side = vm.lnSide(com.fortis.wallet.lightning.lightningChainForOnchain(chain) ?: chain)
+                val holding = (lnState as? LnState.Ready)?.balances?.onchainTransitSat?.toLong() ?: 0L
+                var askCancel by rememberSaveable { mutableStateOf(false) }
+                if (holding > 0L) {
+                    androidx.compose.material3.TextButton(onClick = { askCancel = true }, enabled = !side.closing) {
+                        Text(stringResource(R.string.transfer_cancel_button))
+                    }
+                }
+                ErrorText(side.closeError)
+                if (askCancel) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { askCancel = false },
+                    title = { Text(stringResource(R.string.transfer_cancel_title)) },
+                    text = { Text(stringResource(R.string.transfer_cancel_body, fmt(holding))) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            askCancel = false
+                            vm.cancelTransferToLightning(side.walletChain)
+                        }) { Text(stringResource(R.string.transfer_cancel_confirm)) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { askCancel = false }) {
+                            Text(stringResource(R.string.transfer_cancel_keep))
+                        }
+                    },
+                )
+            }
             // The coins chosen decide the amount, so they come first.
             CoinChooser(vm)
             SwapAmount(
@@ -57,7 +85,10 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
             )
             val feerate = vm.feerates[6] ?: 2L
             val q = com.fortis.wallet.lightning.quoteToLightning(amountSat, 150 * feerate, feerate, 0L)
+            val capSat = vm.moveInMaxSat()
+            val overCap = capSat != null && com.fortis.wallet.lightning.moveInOverMax(amountSat, capSat)
             if (amountSat > maxSat) ValidationText(stringResource(R.string.transfer_more_than_balance))
+            else if (overCap) ValidationText(stringResource(R.string.transfer_over_max, fmt(capSat ?: 0L)))
             else if (amountSat > 0) {
                 if (q == null) ValidationText(stringResource(R.string.transfer_too_small))
                 else Text(
@@ -69,7 +100,7 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
             ErrorText(vm.error)
             PrimaryButton(
                 stringResource(R.string.transfer_review),
-                enabled = q != null && amountSat <= maxSat && lnState is LnState.Ready && !vm.reviewing,
+                enabled = q != null && !overCap && amountSat <= maxSat && lnState is LnState.Ready && !vm.reviewing,
                 working = vm.reviewing,
             ) { vm.moveToLightning(amountSat) }
         }

@@ -4,6 +4,9 @@ Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
 ## 0.7.17 (43) — 2026-11-29
 
+- Move to Lightning: an amount above the LSP's channel maximum is refused up front ("Too much for one move"),
+  and the automatic channel open is capped at that maximum. Before, a large deposit (found live: 0.2985 XBT
+  against a 500,000 sat maximum) was taken, then the open failed and was retried for ever.
 - Timelock: lock part of an on-chain BTC or XBT wallet until a time you choose
   (hours or days, 1 hour to 10 years). The lock is a Bitcoin Script on the chain
   itself (`OP_CHECKLOCKTIMEVERIFY`), so until the time passes nobody can spend

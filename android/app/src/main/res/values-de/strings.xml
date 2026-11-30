@@ -565,6 +565,7 @@
     <string name="confirm_transfer_arrives">Kommt bei Lightning an ≈</string>
     <string name="transfer_nothing_to_move">Noch nichts zu übertragen: Diese Wallet hat keine bestätigten Bitcoin.</string>
     <string name="transfer_more_than_balance">Mehr, als diese Wallet enthält.</string>
+    <string name="transfer_over_max">Zu viel für einen Schritt: %1$s ist das Meiste, was auf einmal in Lightning gehen kann. Verschiebe zuerst diesen Betrag, danach den Rest.</string>
     <string name="transfer_no_channel_balance">Noch nichts zu übertragen: Nur Geld in deinem eigenen Kanal kann on-chain übertragen werden. Von Fortis verwahrtes Geld noch nicht.</string>
     <string name="ln_account_withdrawn">On-Chain übertragen</string>
     <string name="transfer_from_account">Aus dem von Fortis verwahrten Guthaben; Fortis sendet es on-chain.</string>
@@ -695,4 +696,10 @@
     <string name="timelock_working_note">Signieren und senden. Das kann einige Sekunden dauern; die Sperre erscheint hier, sobald sie fertig ist.</string>
     <string name="timelock_working_load">Deine Sperren werden geprüft…</string>
     <string name="coin_checking">Deine Coins werden geprüft…</string>
+    <string name="ln_err_channel_exists">Es wird bereits ein Kanal geöffnet, das Geld steckt darin und kann so nicht zurückgegeben werden. Warte, bis er offen ist, und nutze dann „Auf die Kette verschieben“.</string>
+    <string name="transfer_cancel_button">Abbrechen und zurück in meine Wallet</string>
+    <string name="transfer_cancel_title">Einzahlung zurückgeben?</string>
+    <string name="transfer_cancel_body">%1$s warten darauf, in Lightning zu gehen. Beim Abbrechen gehen sie abzüglich einer normalen Netzwerkgebühr zurück in deine On-Chain-Wallet. Nichts geht verloren. Du kannst sie später erneut verschieben.</string>
+    <string name="transfer_cancel_confirm">Zurückgeben</string>
+    <string name="transfer_cancel_keep">Weiter warten</string>
 </resources>

@@ -997,6 +997,41 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Cancels a transfer to Lightning that never became a channel and returns the deposit to an
+     *  on-chain wallet of the chain (the button on the Move to Lightning screen). */
+    fun cancelTransferToLightning(walletChain: String = ln.walletChain) = viewModelScope.launch {
+        val side = lnSide(walletChain)
+        if (side.closing) return@launch
+        if (!reauth.consume()) {
+            side.closeError = str(R.string.reauth_needed)
+            return@launch
+        }
+        side.closeError = null
+        val sweep = moveTargetWallet(side.walletChain)
+        if (sweep == null) {
+            side.closeError = noOnchainWalletText(side)
+            return@launch
+        }
+        val s = withContext(Dispatchers.Default) { ensureSession(sweep.id, quiet = true) }
+        if (s == null) {
+            side.closeError = str(R.string.error_open_wallet)
+            return@launch
+        }
+        side.closing = true
+        try {
+            val addr = s.receiveAddress(sweep.nextReceive).address
+            val txid = side.session.cancelTransfer(addr)
+            if (txid != null) updateConfig(sweep.id) { it.copy(nextReceive = it.nextReceive + 1) }
+            refreshSoon()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            side.closeError = errorText(e, "cancel_transfer")
+        } finally {
+            side.closing = false
+        }
+    }
+
     fun dismissForceCloseOffer(walletChain: String = ln.walletChain) { lnSide(walletChain).offerForceClose = false }
 
     /** Why the last close of the Lightning channel failed, shown in the Lightning settings card. */
@@ -3128,8 +3163,20 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The most one move to Lightning may carry (the LSP's channel maximum), or null before the node is up. */
+    fun moveInMaxSat(): Long? {
+        val lnChain = config?.chain?.let { com.fortis.wallet.lightning.lightningChainForOnchain(it) } ?: return null
+        return lnSide(lnChain).session.currentNode?.limits()?.channelMaxSat?.toLong()
+            ?.let { com.fortis.wallet.lightning.maxMoveInSat(it) }
+    }
+
     private suspend fun planMoveToLightning(amountSat: Long) {
         val b = active(); val s = session!!; val c = config!!
+        // A bigger deposit could never be opened as a channel (the LSP refuses it): stop before any money moves.
+        moveInMaxSat()?.let { max ->
+            if (com.fortis.wallet.lightning.moveInOverMax(amountSat, max))
+                throw Exception(str(R.string.transfer_over_max, "%,d sat".format(max)))
+        }
         // Into the Lightning wallet of this wallet's own chain (BTC → "ln", XBT → "ln-xbt"),
         // to that node's transit address: never the other chain's.
         val lnChain = com.fortis.wallet.lightning.lightningChainForOnchain(c.chain)

@@ -197,6 +197,67 @@ class LightningReviewFixesTest {
     }
 
     @Test
+    fun a_deposit_above_the_lsp_maximum_opens_at_the_maximum_not_forever_failing() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            // Found live 2026-11-30: 29,850,800 sat in transit, LSP maximum 500,000: the open was
+            // tried with the lot, refused (AmountOutOfRange) and retried for ever.
+            val node = Node(transit = 29_850_800uL)
+            val s = session(scope, newStore(), node)
+            s.onUnlocked(wallet.id, seed).join()
+            s.commitTransfer(2)
+            s.refreshBalances()
+            assertEquals(500_000uL, node.opened)
+            assertNull(s.transferError.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun cancelling_a_transfer_sweeps_the_transit_back_and_stops_the_retries() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val node = Node(transit = 29_850_800uL)
+            val s = session(scope, newStore(), node)
+            s.onUnlocked(wallet.id, seed).join()
+            s.commitTransfer(2)
+            assertTrue(s.transferPending.value)
+            val txid = s.cancelTransfer(addr)
+            assertEquals("txid", txid)
+            assertEquals(addr, node.swept)
+            assertFalse(s.transferPending.value)
+            assertNull(s.transferError.value)
+            // Nothing left pending: a refresh does not open a channel.
+            s.refreshBalances()
+            assertNull(node.opened)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun cancelling_a_transfer_refuses_once_a_channel_exists() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val node = Node(transit = 50_000uL, channel = LnChannelState.OPENING)
+            val s = session(scope, newStore(), node)
+            s.onUnlocked(wallet.id, seed).join()
+            s.commitTransfer(2)
+            try {
+                s.cancelTransfer(addr)
+                fail("a channel is opening: the funds are in it")
+            } catch (e: LnFfiException) {
+                assertEquals("channel_exists", (e as LnFfiException.Other).reason)
+            }
+            assertNull(node.swept)
+            assertTrue(s.transferPending.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun isUnlockedFor_tracks_the_held_seed() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {

@@ -82,6 +82,19 @@ class TransferTest {
     }
 
     @Test
+    fun `an open never asks for more than the LSP allows`() {
+        assertEquals(500_000L, openAmountSat(29_850_800, 2, 500_000))
+        assertEquals(19_200L, openAmountSat(20_000, 2, 500_000)) // under the cap: the usual margin only
+    }
+
+    @Test
+    fun `a move in is capped at the channel maximum`() {
+        assertEquals(500_000L, maxMoveInSat(500_000))
+        assertTrue(moveInOverMax(500_001, 500_000))
+        assertFalse(moveInOverMax(500_000, 500_000))
+    }
+
+    @Test
     fun `a move out quote carries its feerate`() {
         val q = quoteToOnchain(200_000, feerateSatVb = 4)!!
         assertEquals(4L, q.feerateSatVb)

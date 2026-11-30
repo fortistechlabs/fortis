@@ -565,6 +565,7 @@
     <string name="confirm_transfer_arrives">Arrive sur Lightning ≈</string>
     <string name="transfer_nothing_to_move">Rien à transférer pour l\'instant : ce portefeuille n\'a pas de bitcoins confirmés.</string>
     <string name="transfer_more_than_balance">Plus que ce que contient ce portefeuille.</string>
+    <string name="transfer_over_max">Trop pour un seul transfert : %1$s est le maximum qui peut passer sur Lightning en une fois. Déplacez d’abord ce montant, puis le reste.</string>
     <string name="transfer_no_channel_balance">Rien à transférer pour l’instant : seul l’argent de votre propre canal peut être transféré on-chain. L’argent détenu par Fortis ne le peut pas encore.</string>
     <string name="ln_account_withdrawn">Transféré on-chain</string>
     <string name="transfer_from_account">Pris sur le solde détenu par Fortis ; Fortis l’envoie on-chain.</string>
@@ -695,4 +696,10 @@
     <string name="timelock_working_note">Signature et envoi. Cela peut prendre quelques secondes ; le verrou apparaît ici une fois terminé.</string>
     <string name="timelock_working_load">Vérification de vos verrous…</string>
     <string name="coin_checking">Vérification de vos pièces…</string>
+    <string name="ln_err_channel_exists">Un canal est déjà en cours d’ouverture : l’argent s’y trouve et ne peut pas être rendu ainsi. Attendez qu’il soit ouvert, puis utilisez Déplacer vers la chaîne.</string>
+    <string name="transfer_cancel_button">Annuler et retourner dans mon portefeuille</string>
+    <string name="transfer_cancel_title">Rendre ce dépôt ?</string>
+    <string name="transfer_cancel_body">%1$s attendent d’entrer dans Lightning. Annuler les renvoie vers votre portefeuille on-chain, moins des frais de réseau normaux. Rien n’est perdu. Vous pourrez les déplacer à nouveau plus tard.</string>
+    <string name="transfer_cancel_confirm">Les rendre</string>
+    <string name="transfer_cancel_keep">Continuer d’attendre</string>
 </resources>

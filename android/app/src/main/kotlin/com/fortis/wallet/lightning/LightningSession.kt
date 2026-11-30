@@ -465,7 +465,7 @@ class LightningSession(
         _transferPending.value = t != null
         if (t == null) return bal to ch
         val spendable = bal.onchainTransitSat.toLong()
-        val amount = spendable - channelFeeMarginSat(t.feerateSatVb)
+        val amount = openAmountSat(spendable, t.feerateSatVb, node.limits().channelMaxSat.toLong())
         val action = transitAction(spendable, ch, t.feerateSatVb)
         if (action == TransitAction.Wait) return bal to ch
         // A failure is kept and reported, not swallowed: found live 2026-11-16, a failed open
@@ -540,6 +540,23 @@ class LightningSession(
         missingSince = null
         _stuck.value = false
         return swept
+    }
+
+    /** Gives up a transfer to Lightning that has not become a channel: drops the pending transfer (the
+     *  open is no longer tried) and sends everything the node holds in transit back to [toAddress].
+     *  Refuses ("channel_exists") once a channel is opening or open: the funds are in it then. */
+    suspend fun cancelTransfer(toAddress: String): String? = mutex.withLock {
+        val node = currentNode ?: throw LnFfiException.Other("lightning not ready")
+        withContext(Dispatchers.IO) {
+            if (node.channelState() != LnChannelState.NONE) throw LnFfiException.Other("channel_exists")
+            unlockedWalletId?.let { id -> runCatching { store.setPendingTransfer(id, null) } }
+            _transferPending.value = false
+            _transferError.value = null
+            reportedTransferError = null
+            val txid = if (node.balances().onchainTransitSat > 0uL) node.sweepTransit(toAddress) else null
+            publish(node, node.balances(), node.channelState())
+            txid
+        }
     }
 
     /** Moves [payoutSat] out of the channel to [toAddress] (a splice-out). */
