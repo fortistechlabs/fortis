@@ -2,6 +2,16 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.7.20 (46) — 2026-11-30
+
+- History: after you close a channel or move everything out of Lightning, the sweep that follows is no longer
+  taken out of the history a second time. Before, History showed the closed amount as "Not accounted for … tell
+  support" although nothing was missing.
+- Settings: the Close channel button now says "Closing…" and stays off for as long as the close waits for its
+  confirmation. Before, it went back to normal after a few seconds as if nothing had happened.
+- History: a channel's funding transaction is now called "Channel funding transaction". It used to say "Channel
+  opened" after its first confirmation, while the wallet still said the channel was opening.
+
 ## 0.7.19 (45) — 2026-11-30
 
 - Move to Lightning: what a channel open leaves over (the change from the deposit) now goes back to your

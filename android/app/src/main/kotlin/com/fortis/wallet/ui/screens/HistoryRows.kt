@@ -175,6 +175,13 @@ fun mergeLightningHistory(
             explorerTxid = m.txid,
         )
     }
+    // Money a close left in the node's coins is out of the balance already (the close row took it out, and the balance
+    // leaves out what is on its way): the sweep of it a block later takes nothing more out. Found live 2026-11-30: it
+    // was taken out twice, 144,269 sat "not accounted for". A sweep after a move in is the leftover of an open: that
+    // money is in the balance until it is swept, so it counts.
+    val ordered = moves.filter { it.kind != "open" }.sortedBy { it.atSecs }
+    fun sweepsAClose(m: com.fortis.wallet.lightning.LnMove): Boolean =
+        m.kind == "sweep" && ordered.lastOrNull { it.atSecs <= m.atSecs && it !== m && it.kind != "sweep" }?.kind == "close"
     val moveRows = moves.filter { it.kind != "open" }.map { m ->
         val into = m.kind == "in"
         HistoryRow(
@@ -192,7 +199,7 @@ fun mergeLightningHistory(
                 "sweep" -> com.fortis.wallet.R.string.history_swept_change
                 else -> com.fortis.wallet.R.string.history_moved_onchain
             },
-            netSat = if (into) m.amountSat else -m.amountSat,
+            netSat = if (sweepsAClose(m)) 0L else if (into) m.amountSat else -m.amountSat,
             arrivedSat = if (!into && m.txid != null) m.payoutSat else null,
             transferFeeSat = ln.firstOrNull { it.id == m.feePaymentId }?.let { displaySatFromMsat(it.amountMsat) } ?: 0L,
             shareWaived = m.feePaymentId == com.fortis.wallet.SHARE_WAIVED,

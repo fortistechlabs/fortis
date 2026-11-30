@@ -62,6 +62,11 @@ internal fun leavingLightningSat(r: LnState.Ready): Long {
     return if (open) b.pendingCloseSat.toLong() else (b.pendingCloseSat + b.onchainTransitSat).toLong()
 }
 
+/** A close is under way: the request is running, or the channel is closing on-chain (waiting for its confirmation). The
+ *  button must say so for all of it, not only while the request runs: found live 2026-11-30, it looked untouched. */
+internal fun lightningCloseInProgress(r: LnState.Ready?, requestRunning: Boolean): Boolean =
+    requestRunning || (r != null && (r.channel == LnChannelState.CLOSING || r.balances.pendingCloseSat > 0uL))
+
 /** The coin the Lightning wallet in view holds: "BTC" for "ln", "XBT" for "ln-xbt". */
 private fun lnUnit(vm: WalletViewModel): String = chainUnit(vm.config?.chain)
 
@@ -984,9 +989,10 @@ internal fun LightningWalletSettingsCard(vm: WalletViewModel, walletChain: Strin
                 ready.balances.onchainTransitSat > 0uL
             )
         if (canCloseOrSweep) {
+            val closingNow = lightningCloseInProgress(ready, side.closing)
             GhostButton(
-                stringResource(if (side.closing) R.string.settings_lightning_closing else R.string.settings_lightning_close_action),
-                enabled = !side.closing,
+                stringResource(if (closingNow) R.string.settings_lightning_closing else R.string.settings_lightning_close_action),
+                enabled = !closingNow,
                 dense = true,
             ) { confirmClose = true }
         }

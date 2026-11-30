@@ -771,9 +771,9 @@
     <string name="history_moved_onchain_pending">moving to on-chain: waiting for confirmation</string>
     <string name="history_moved_onchain_closing">channel closing, moving to on-chain: waiting for confirmation</string>
     <string name="history_channel_open">tap to view in the explorer</string>
-    <string name="history_channel_open_title">Channel opening</string>
-    <string name="history_channel_opened_title">Channel opened</string>
-    <string name="history_channel_open_label">funding transaction</string>
+    <string name="history_channel_open_title">Channel funding transaction</string>
+    <string name="history_channel_opened_title">Channel funding transaction</string>
+    <string name="history_channel_open_label">on-chain</string>
     <string name="history_moved_in">moved in from on-chain</string>
     <string name="history_open_fee_held">held for the channel opening fee, taken when the channel opens</string>
     <string name="history_balance_after">balance %1$s %2$s</string>

@@ -168,4 +168,41 @@ class LightningHistoryMergeTest {
         assertEquals(true, com.fortis.wallet.ui.screens.isUnaccounted(rows, -2L))
         assertEquals(true, com.fortis.wallet.ui.screens.isUnaccounted(rows, 1L))
     }
+
+    @Test
+    fun the_sweep_of_a_closed_channels_money_is_not_taken_out_of_the_ledger_a_second_time() {
+        // Found live 2026-11-30: a close took the channel's 150,000 out, and the sweep of those coins a block later was
+        // taken out again: 149,000 "not accounted for". The balance (0 now) no longer holds money on its way out.
+        val moves = listOf(
+            LnMove(100, 150_000, 150_000, 0, "w", null, "in"),
+            LnMove(200, 150_000, 149_000, 1_000, "w", null, "close"),
+            LnMove(300, 149_000, 149_000, 0, "w", null, "sweep"),
+        )
+        val rows = mergeLightningHistory(ln = emptyList(), account = emptyList(), moves = moves)
+        assertEquals(0L, com.fortis.wallet.ui.screens.ledgerBalances(rows, 0L).second)
+    }
+
+    @Test
+    fun leftover_coins_swept_after_a_move_in_are_still_taken_out_of_the_ledger() {
+        // After an open the leftover change is part of the balance until it is swept: that row counts.
+        val moves = listOf(
+            LnMove(100, 150_000, 150_000, 0, "w", null, "in"),
+            LnMove(300, 2_000, 2_000, 0, "w", null, "sweep"),
+        )
+        val rows = mergeLightningHistory(ln = emptyList(), account = emptyList(), moves = moves)
+        assertEquals(0L, com.fortis.wallet.ui.screens.ledgerBalances(rows, 148_000L).second)
+    }
+
+    @Test
+    fun a_move_in_after_a_close_makes_a_later_sweep_count_again() {
+        val moves = listOf(
+            LnMove(100, 150_000, 150_000, 0, "w", null, "in"),
+            LnMove(200, 150_000, 149_000, 1_000, "w", null, "close"),
+            LnMove(300, 149_000, 149_000, 0, "w", null, "sweep"),
+            LnMove(400, 800_000, 800_000, 0, "w", null, "in"),
+            LnMove(500, 2_000, 2_000, 0, "w", null, "sweep"),
+        )
+        val rows = mergeLightningHistory(ln = emptyList(), account = emptyList(), moves = moves)
+        assertEquals(0L, com.fortis.wallet.ui.screens.ledgerBalances(rows, 798_000L).second)
+    }
 }

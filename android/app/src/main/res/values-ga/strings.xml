@@ -774,9 +774,9 @@
     <string name="history_moved_onchain_pending">ag aistriú ar-slabhra: ag fanacht le deimhniú</string>
     <string name="history_moved_onchain_closing">cainéal á dhúnadh, ag aistriú ar-slabhra: ag fanacht le deimhniú</string>
     <string name="history_channel_open">tapáil chun féachaint san iniúchóir</string>
-    <string name="history_channel_open_title">Cainéal ag oscailt</string>
-    <string name="history_channel_opened_title">Cainéal oscailte</string>
-    <string name="history_channel_open_label">idirbheart maoinithe</string>
+    <string name="history_channel_open_title">Idirbheart maoinithe cainéil</string>
+    <string name="history_channel_opened_title">Idirbheart maoinithe cainéil</string>
+    <string name="history_channel_open_label">ar-slabhra</string>
     <string name="history_moved_in">aistrithe isteach ó ar-slabhra</string>
     <string name="history_open_fee_held">coinnithe don táille oscailte cainéil, tógtha nuair a osclaíonn an cainéal</string>
     <string name="history_balance_after">iarmhéid %1$s %2$s</string>
