@@ -167,6 +167,11 @@ fun maxMoveInSat(channelMaxSat: Long): Long = channelMaxSat
 
 fun moveInOverMax(amountSat: Long, channelMaxSat: Long): Boolean = amountSat > maxMoveInSat(channelMaxSat)
 
+/** The node returns what it holds outside a channel by itself with no channel or an open one; not while a
+ *  channel is opening (its change is not spendable yet and the funding may still use it) or closing. */
+fun orphanSweepAllowed(channel: uniffi.wallet_ffi.LnChannelState): Boolean =
+    channel == uniffi.wallet_ffi.LnChannelState.NONE || channel == uniffi.wallet_ffi.LnChannelState.READY
+
 fun transitAction(spendableSat: Long, channel: uniffi.wallet_ffi.LnChannelState, feerateSatVb: Long): TransitAction {
     val usable = spendableSat - channelFeeMarginSat(feerateSatVb)
     return when (channel) {
@@ -247,7 +252,9 @@ fun cancelMoveFor(moves: List<LnMove>, nowSecs: Long, toWallet: String): LnMove?
  * on its way, and no close entry. That is a stuck channel cancelled by an app version that did not
  * write the close entry; it gets one now (see [cancelMoveFor]).
  */
-fun needsCancelBackfill(moves: List<LnMove>, ln: LnState): Boolean {
+fun needsCancelBackfill(moves: List<LnMove>, ln: LnState, transferPending: Boolean): Boolean {
+    // A transfer under way has no channel and nothing in the node yet (its deposit is unconfirmed): not a cancelled one.
+    if (transferPending) return false
     val r = ln as? LnState.Ready ?: return false
     val b = r.balances
     if (r.channel != uniffi.wallet_ffi.LnChannelState.NONE) return false
@@ -270,6 +277,27 @@ fun normalizeCancelMoves(moves: List<LnMove>): List<LnMove>? {
         } else m
     }
     return if (changed) out else null
+}
+
+/**
+ * An earlier build wrote a "close" entry for a move in whose deposit had not confirmed yet (found live
+ * 2026-11-30), answering a cancel that never happened: the entry sits between the move in and the funding
+ * transaction of the channel that then opened, and the ledger loses the whole move. A real cancel of a stuck
+ * channel is the other way round (the funding entry first, then the close). Drops such an entry: a close that
+ * is just what its move in counted, with no transaction, and a channel funding entry for that move after it
+ * with no other move in between. Null when there is none.
+ */
+fun dropFalseCancelCloses(moves: List<LnMove>): List<LnMove>? {
+    val drop = HashSet<Int>()
+    moves.forEachIndexed { i, c ->
+        if (c.kind != "close" || c.txid != null || c.feePaymentId != null) return@forEachIndexed
+        val prevIn = moves.take(i).lastOrNull { it.kind == "in" } ?: return@forEachIndexed
+        if (c.amountSat != prevIn.amountSat || c.payoutSat != prevIn.amountSat) return@forEachIndexed
+        val after = moves.drop(i + 1)
+        val firstOther = after.firstOrNull { it.kind == "in" || it.kind == "close" || it.kind == "open" }
+        if (firstOther?.kind == "open" && firstOther.amountSat == prevIn.amountSat) drop += i
+    }
+    return if (drop.isEmpty()) null else moves.filterIndexed { i, _ -> i !in drop }
 }
 
 /**
@@ -343,12 +371,15 @@ fun adjustLatestClose(moves: List<LnMove>, payoutSat: Long): List<LnMove>? {
 /**
  * After the channel opened, the wallet holds [deltaSat] more (or less) than the newest move in
  * counted, because its channel opening fee was an estimate: that move becomes what really
- * arrived, the fee what it really cost. Null unless the newest move is a move in and the gap is
+ * arrived, the fee what it really cost. Null unless the newest move (leftover sweeps aside) is a move in and the gap is
  * fee-sized (anything bigger is not a fee and stays visible as "not accounted for").
  */
 fun adjustLatestMoveIn(moves: List<LnMove>, deltaSat: Long): List<LnMove>? {
-    val newest = moves.filter { it.kind != "open" }.maxByOrNull { it.atSecs } ?: return null
-    if (newest.kind != "in") return null
+    // The newest move in, when only leftover coins sent back on-chain ("sweep") came after it: the node returns what an
+    // open left over by itself, and that entry must not stop the move from being settled. A close or another move in
+    // after it does (the gap is not this move's).
+    val newest = moves.filter { it.kind == "in" }.maxByOrNull { it.atSecs } ?: return null
+    if (moves.any { it.atSecs > newest.atSecs && it.kind != "open" && it.kind != "sweep" }) return null
     if (deltaSat == 0L || kotlin.math.abs(deltaSat) > MAX_OPEN_FEE_SETTLE_SAT) return null
     if (newest.feeSat - deltaSat < 0L) return null
     val fixed = newest.copy(amountSat = newest.amountSat + deltaSat, payoutSat = newest.payoutSat + deltaSat, feeSat = newest.feeSat - deltaSat)

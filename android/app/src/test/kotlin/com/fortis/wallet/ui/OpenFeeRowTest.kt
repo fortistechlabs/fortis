@@ -70,6 +70,22 @@ class OpenFeeRowTest {
     }
 
     @Test
+    fun leftoverCoinsSentBackAfterTheOpenDoNotStopTheMoveBeingSettled() {
+        // The node returns what an open left over by itself; that entry comes after the move in.
+        val sweep = LnMove(300, 2_244, 2_244, 0, "w", null, "sweep")
+        val fixed = adjustLatestMoveIn(listOf(into, sweep), deltaSat = 117)!!
+        assertEquals(147_461L, fixed[0].amountSat)
+        assertEquals(sweep, fixed[1])
+    }
+
+    @Test
+    fun aCloseAfterTheMoveInStillStopsItBeingSettled() {
+        val sweep = LnMove(300, 2_244, 2_244, 0, "w", null, "sweep")
+        val close = LnMove(400, 100, 100, 0, "w", null, "close")
+        assertNull(adjustLatestMoveIn(listOf(into, sweep, close), 117))
+    }
+
+    @Test
     fun onlyAFeeSizedGapOnTheNewestMoveInIsSettled() {
         assertNull(adjustLatestMoveIn(listOf(into), 0))
         assertNull(adjustLatestMoveIn(listOf(into), 2_001))

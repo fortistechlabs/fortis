@@ -2,6 +2,19 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.7.19 (45) — 2026-11-30
+
+- Move to Lightning: what a channel open leaves over (the change from the deposit) now goes back to your
+  on-chain wallet by itself once the channel is open. Money is either in the channel or back in your wallet;
+  it no longer waits in the Lightning node. Found live: a 500,000 sat channel opened and 29,350,644 sat stayed
+  behind in the node, with no button that could return it.
+- History: a move into Lightning no longer shows a false "channel closed, moved to on-chain" entry in the first
+  minutes, while its deposit is still waiting to confirm. The entry made the move look cancelled and the ledger
+  wrong by the amount moved.
+  A false entry already stored by an earlier version is removed the next time the wallet opens.
+- History: after the channel opens, the move in is settled against the real opening fee even when the leftover
+  coins have already gone back to your on-chain wallet, so the history adds up with nothing "not accounted for".
+
 ## 0.7.17 (43) — 2026-11-29
 
 - Move to Lightning: an amount above the LSP's channel maximum is refused up front ("Too much for one move"),

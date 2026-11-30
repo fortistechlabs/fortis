@@ -74,6 +74,14 @@ class TransferTest {
     }
 
     @Test
+    fun `what is held outside a channel is returned by itself with no channel or an open one`() {
+        assertTrue(orphanSweepAllowed(LnChannelState.NONE))
+        assertTrue(orphanSweepAllowed(LnChannelState.READY))
+        assertFalse(orphanSweepAllowed(LnChannelState.OPENING))
+        assertFalse(orphanSweepAllowed(LnChannelState.CLOSING))
+    }
+
+    @Test
     fun `transit opens, splices or waits`() {
         assertEquals(TransitAction.Open, transitAction(20_000, LnChannelState.NONE, 1))
         assertEquals(TransitAction.Wait, transitAction(5_000, LnChannelState.NONE, 1))

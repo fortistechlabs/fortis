@@ -384,8 +384,9 @@ class LightningSession(
 
     /**
      * Sends the transit balance back to an on-chain wallet of this chain (the one
-     * [sweepAddressProvider] gives) when it is an orphan: a closed channel's funds, or a
-     * deposit nobody is waiting for. Returns the new balances and channel state.
+     * [sweepAddressProvider] gives) when it is an orphan: a closed channel's funds, a
+     * deposit nobody is waiting for, or what an open left over (found live 2026-11-30: 500,000 sat opened,
+     * 29,350,644 sat left). Money is either in the channel or returned. Returns the new balances and channel state.
      */
     private suspend fun sweepOrphanTransit(
         node: LnNodeApi,
@@ -394,7 +395,7 @@ class LightningSession(
         ch: LnChannelState,
     ): Pair<LnBalances, LnChannelState> {
         val provider = sweepAddressProvider
-        if (provider == null || bal.onchainTransitSat == 0uL || ch != LnChannelState.NONE) {
+        if (provider == null || bal.onchainTransitSat == 0uL || !orphanSweepAllowed(ch)) {
             return bal to ch
         }
         // A deposit on its way to becoming a channel is not an orphan.

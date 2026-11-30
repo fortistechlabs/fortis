@@ -3378,8 +3378,13 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { store.setLnMoves(id, fixed) }
             side.lnMoves = fixed
         }
+        // A "close" written for a move in whose deposit had not confirmed yet, before its channel opened: not a cancel.
+        com.fortis.wallet.lightning.dropFalseCancelCloses(side.lnMoves)?.let { fixed ->
+            runCatching { store.setLnMoves(id, fixed) }
+            side.lnMoves = fixed
+        }
         // A stuck channel cancelled by an earlier build left a "moved in" with no close: add it.
-        if (com.fortis.wallet.lightning.needsCancelBackfill(side.lnMoves, side.session.state.value)) recordCancelledChannel(side)
+        if (com.fortis.wallet.lightning.needsCancelBackfill(side.lnMoves, side.session.state.value, side.session.transferPending.value)) recordCancelledChannel(side)
     }
 
     private suspend fun recordLnMove(side: LnSide, amountSat: Long, payoutSat: Long, feeSat: Long, to: String, feeId: String?, kind: String) {

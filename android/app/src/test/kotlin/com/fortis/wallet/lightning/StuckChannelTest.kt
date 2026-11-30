@@ -111,21 +111,61 @@ class BackfillCancelTest {
 
     @Test
     fun aMoveInWithNothingLeftAndNoChannelWasCancelledAndGetsItsCloseEntry() {
-        assertTrue(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.NONE)))
+        assertTrue(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.NONE), transferPending = false))
+    }
+
+    private fun open(at: Long, amount: Long) = LnMove(at, amount, amount, 0L, "", null, "open", "fundingtx")
+    private fun falseClose(at: Long) = LnMove(at, into.amountSat, into.amountSat, 0L, "w", null, "close")
+
+    @Test
+    fun aCloseWrittenBeforeTheChannelOpenedIsDropped() {
+        // Found live 2026-11-30: the move in, a false "close", then the channel's funding entry.
+        val moves = listOf(into, falseClose(11), open(20, into.amountSat))
+        assertEquals(listOf(into, open(20, into.amountSat)), dropFalseCancelCloses(moves))
+    }
+
+    @Test
+    fun aRealCancelOfAStuckChannelKeepsItsClose() {
+        // The funding entry first, then the close: the channel really was given up.
+        assertNull(dropFalseCancelCloses(listOf(into, open(11, into.amountSat), falseClose(20))))
+    }
+
+    @Test
+    fun aCloseWithNoChannelAfterItKeepsItsClose() {
+        assertNull(dropFalseCancelCloses(listOf(into, falseClose(11))))
+    }
+
+    @Test
+    fun aCloseFollowedByANewMoveInBeforeAnyChannelKeepsItsClose() {
+        val again = LnMove(30, 100_000, 100_000, 1_000, "w", null, "in")
+        assertNull(dropFalseCancelCloses(listOf(into, falseClose(11), again, open(40, again.amountSat))))
+    }
+
+    @Test
+    fun aCloseThatIsNotJustTheMoveInIsLeftAlone() {
+        val real = LnMove(11, 120_000, 119_000, 1_000, "w", null, "close")
+        assertNull(dropFalseCancelCloses(listOf(into, real, open(20, into.amountSat))))
+    }
+
+    @Test
+    fun aMoveInWhoseDepositHasNotConfirmedYetIsNotACancelledOne() {
+        // Found live 2026-11-30: right after a move the node shows no channel and nothing held, and the move got a
+        // false "channel closed" entry while its transfer was still pending.
+        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.NONE), transferPending = true))
     }
 
     @Test
     fun notWhileTheChannelOrFundsExist() {
-        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.READY, ln = 143_607uL)))
-        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.NONE, transit = 144_590uL)))
-        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.CLOSING, close = 1uL)))
+        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.READY, ln = 143_607uL), transferPending = false))
+        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.NONE, transit = 144_590uL), transferPending = false))
+        assertFalse(needsCancelBackfill(listOf(into), ready(uniffi.wallet_ffi.LnChannelState.CLOSING, close = 1uL), transferPending = false))
     }
 
     @Test
     fun notWhenTheCloseIsAlreadyRecordedOrNodeNotReady() {
         val close = cancelMoveFor(listOf(into), 20, "w")!!
-        assertFalse(needsCancelBackfill(listOf(into, close), ready(uniffi.wallet_ffi.LnChannelState.NONE)))
-        assertFalse(needsCancelBackfill(listOf(into), LnState.Starting))
+        assertFalse(needsCancelBackfill(listOf(into, close), ready(uniffi.wallet_ffi.LnChannelState.NONE), transferPending = false))
+        assertFalse(needsCancelBackfill(listOf(into), LnState.Starting, transferPending = false))
     }
 }
 
