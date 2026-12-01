@@ -28,6 +28,8 @@ const val DUST_SAT = 546L
 const val USER_CHANNEL_MIN_SAT = 5_000L
 
 /** How long a broadcast deposit may take to confirm before the transfer is dropped (the funds stay in transit and are swept back). */
+/** How long a splice-in that has started may take to use the deposit before what is left is treated as an orphan. */
+const val SPLICE_SETTLE_MAX_MS = 10L * 60 * 1000
 const val PENDING_TRANSFER_MAX_AGE_MS = 48L * 60 * 60 * 1000
 
 /** A move out of Lightning pays the network fee plus a small Fortis share: this fraction (0.5%) of the amount ... */
@@ -148,8 +150,10 @@ fun moveOutStep(approved: ToOnchainQuote?, amountSat: Long, all: Boolean, freshF
     return if (requote) MoveOutStep.Requote(fresh ?: rate) else MoveOutStep.Execute(approved, rate)
 }
 
-/** A deposit to the transit address was broadcast at [atMs] and should become channel funds. */
-data class PendingTransfer(val atMs: Long, val feerateSatVb: Long)
+/** A deposit to the transit address was broadcast at [atMs] and should become channel funds. [splicedAtMs]: a splice-in
+ *  of it was started then. `spliceIn` returns when the negotiation starts, not when the deposit is spent, so until the
+ *  deposit is gone (or [SPLICE_SETTLE_MAX_MS] passed) it must not be swept back (found live 2026-11-30). */
+data class PendingTransfer(val atMs: Long, val feerateSatVb: Long, val splicedAtMs: Long? = null)
 
 /** What [LightningSession] does with the transit balance while a transfer is pending. */
 enum class TransitAction { Wait, Open, SpliceIn }

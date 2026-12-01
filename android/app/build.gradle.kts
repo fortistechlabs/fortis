@@ -35,8 +35,8 @@ android {
         applicationId = "com.fortistechlabs.wallet"
         minSdk = 26
         targetSdk = 37
-        versionCode = 46
-        versionName = "0.7.20"
+        versionCode = 47
+        versionName = "0.7.21"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

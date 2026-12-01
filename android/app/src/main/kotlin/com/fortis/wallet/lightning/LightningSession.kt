@@ -466,6 +466,17 @@ class LightningSession(
         _transferPending.value = t != null
         if (t == null) return bal to ch
         val spendable = bal.onchainTransitSat.toLong()
+        // A splice-in has started: the node builds its transaction from the deposit a moment later. Until the
+        // deposit is spent the sweep must not return it (it did, 2026-11-30: the splice could never confirm).
+        // Done once the deposit is gone; after SPLICE_SETTLE_MAX_MS what is left is an orphan (a failed splice, or
+        // the part above the channel maximum) and goes back, so the money is in the channel or returned.
+        val splicedAt = t.splicedAtMs
+        if (splicedAt != null) {
+            if (spendable > 0 && nowMs() - splicedAt < SPLICE_SETTLE_MAX_MS) return bal to ch
+            runCatching { store.setPendingTransfer(walletId, null) }
+            _transferPending.value = false
+            return bal to ch
+        }
         val amount = openAmountSat(spendable, t.feerateSatVb, node.limits().channelMaxSat.toLong())
         val action = transitAction(spendable, ch, t.feerateSatVb)
         if (action == TransitAction.Wait) return bal to ch
@@ -491,8 +502,12 @@ class LightningSession(
         }
         _transferError.value = null
         reportedTransferError = null
-        runCatching { store.setPendingTransfer(walletId, null) }
-        _transferPending.value = false
+        if (action == TransitAction.SpliceIn) {
+            runCatching { store.setPendingTransfer(walletId, t.copy(splicedAtMs = nowMs())) }
+        } else {
+            runCatching { store.setPendingTransfer(walletId, null) }
+            _transferPending.value = false
+        }
         return withContext(Dispatchers.IO) {
             runCatching { node.balances() }.getOrDefault(bal) to runCatching { node.channelState() }.getOrDefault(ch)
         }

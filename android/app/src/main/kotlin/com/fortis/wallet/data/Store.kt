@@ -185,11 +185,12 @@ class Store(private val ctx: Context) : com.fortis.wallet.lightning.LightningSto
         ctx.dataStore.edit { p -> if (sat == null) p.remove(lnCachedTotalKey(walletId)) else p[lnCachedTotalKey(walletId)] = sat }
     }
     private fun lnTransferRateKey(walletId: String) = longPreferencesKey("ln_transfer_rate_$walletId")
+    private fun lnTransferSplicedKey(walletId: String) = longPreferencesKey("ln_transfer_spliced_$walletId")
 
     override suspend fun pendingTransfer(walletId: String): com.fortis.wallet.lightning.PendingTransfer? {
         val p = ctx.dataStore.data.first()
         val at = p[lnTransferAtKey(walletId)] ?: return null
-        return com.fortis.wallet.lightning.PendingTransfer(at, p[lnTransferRateKey(walletId)] ?: 2L)
+        return com.fortis.wallet.lightning.PendingTransfer(at, p[lnTransferRateKey(walletId)] ?: 2L, p[lnTransferSplicedKey(walletId)])
     }
 
     override suspend fun setPendingTransfer(walletId: String, t: com.fortis.wallet.lightning.PendingTransfer?) {
@@ -197,9 +198,11 @@ class Store(private val ctx: Context) : com.fortis.wallet.lightning.LightningSto
             if (t == null) {
                 p.remove(lnTransferAtKey(walletId))
                 p.remove(lnTransferRateKey(walletId))
+                p.remove(lnTransferSplicedKey(walletId))
             } else {
                 p[lnTransferAtKey(walletId)] = t.atMs
                 p[lnTransferRateKey(walletId)] = t.feerateSatVb
+                if (t.splicedAtMs == null) p.remove(lnTransferSplicedKey(walletId)) else p[lnTransferSplicedKey(walletId)] = t.splicedAtMs
             }
         }
     }

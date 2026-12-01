@@ -2,6 +2,16 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.7.21 (47) — 2026-12-01
+
+- Move to Lightning: adding to a channel that is already open no longer sends your deposit back to your on-chain
+  wallet while the channel is being enlarged. Before (0.7.19 and 0.7.20), the leftover-return that was added in
+  0.7.19 could send the deposit back a moment after the top-up started, so the top-up never completed and the
+  channel stayed stuck waiting for it ("splice failed"; the app said it was retrying). The deposit now waits until
+  the top-up has used it. If it has not been used after 10 minutes, what is left is returned to your wallet.
+- If your channel is already stuck this way, this update does not repair it yet. Your money is not lost: write to
+  support from Settings.
+
 ## 0.7.20 (46) — 2026-11-30
 
 - History: after you close a channel or move everything out of Lightning, the sweep that follows is no longer
