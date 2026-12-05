@@ -4,7 +4,7 @@
 //! `account_auth.rs` (signed requests).
 //!
 //! Ops: `balance`, `invoice {amount_msat, description}`,
-//! `pay {invoice, amount_msat?}`, `history {limit}`.
+//! `quote {invoice, amount_msat?}`, `pay {invoice, amount_msat?, max_fee_msat?}`, `history {limit}`.
 
 use std::sync::Arc;
 
@@ -70,10 +70,27 @@ pub fn fee_cap_msat(amount_msat: u64) -> u64 {
     (amount_msat / 100).max(1_000)
 }
 
-/// Route parameters enforcing [`fee_cap_msat`] for a payment of `amount_msat`.
-fn route_params(amount_msat: u64) -> Option<ldk_node::lightning::routing::router::RouteParametersConfig> {
+/// The highest routing fee a quote looks for, and a `pay` may allow: [`fee_cap_msat`] plus 50 sat.
+pub fn fee_ceiling_msat(amount_msat: u64) -> u64 {
+    fee_cap_msat(amount_msat).saturating_add(50_000)
+}
+
+/// The fee limit suggested with a quoted `fee_msat`: a quarter more (at least 1 sat), as the route can
+/// change or its first try fail; trimmed to `spare_msat` (balance beyond the amount) when that still
+/// covers the quoted fee.
+fn quoted_limit_msat(amount_msat: u64, fee_msat: u64, spare_msat: u64) -> u64 {
+    let limit = fee_msat.saturating_add((fee_msat / 4).max(1_000)).min(fee_ceiling_msat(amount_msat));
+    if spare_msat >= fee_msat {
+        limit.min(spare_msat)
+    } else {
+        limit
+    }
+}
+
+/// Route parameters limiting a payment's routing fee to `max_fee_msat`.
+fn route_params(max_fee_msat: u64) -> Option<ldk_node::lightning::routing::router::RouteParametersConfig> {
     Some(ldk_node::lightning::routing::router::RouteParametersConfig {
-        max_total_routing_fee_msat: Some(fee_cap_msat(amount_msat)),
+        max_total_routing_fee_msat: Some(max_fee_msat),
         ..Default::default()
     })
 }
@@ -108,8 +125,14 @@ pub trait AccountNode: Send + Sync {
     }
     /// Parses a BOLT11 invoice: its amount (if any) and payment hash.
     fn invoice_details(&self, invoice: &str) -> Result<(Option<u64>, [u8; 32]), String>;
-    /// Starts paying `invoice` (`amount_msat` for an amountless one).
-    fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>) -> Result<(), String>;
+    /// The routing fee of the route this node would take to pay `amount_msat` of `invoice`, looking no
+    /// higher than `ceiling_msat`; nothing is sent.
+    fn route_fee_msat(&self, _invoice: &str, _amount_msat: u64, _ceiling_msat: u64) -> Result<u64, String> {
+        Err("quotes not supported".into())
+    }
+    /// Starts paying `invoice` (`amount_msat` for an amountless one), spending at most `max_fee_msat`
+    /// on routing fees.
+    fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>, max_fee_msat: u64) -> Result<(), String>;
     /// The amount (msat) a BOLT12 offer fixes, `None` for an any-amount offer.
     fn offer_amount_msat(&self, _offer: &str) -> Result<Option<u64>, String> {
         Err("offers not supported".into())
@@ -241,6 +264,7 @@ impl AccountService {
         let r = match req.op.as_str() {
             "balance" => self.balance(&node),
             "invoice" => self.invoice(&node, &req.params, now),
+            "quote" => self.quote(&node, &req.params),
             "pay" => self.pay(&node, &req.params),
             "pay_offer" => self.pay_offer(&node, &req.params, &req.nonce),
             "pay_status" => Ok(self.pay_status(&node, &req.params)),
@@ -501,25 +525,59 @@ impl AccountService {
         }
     }
 
-    fn pay(&self, node: &PublicKey, p: &Value) -> Result<Reply, LedgerError> {
+    /// The invoice of a `quote` or `pay`: its text, the amount to be paid, the amount it fixes (if
+    /// any) and its payment hash. `Err` is the refusal to answer with.
+    fn payable<'a>(&self, p: &'a Value) -> Result<(&'a str, u64, Option<u64>, [u8; 32]), Reply> {
         let Some(invoice) = p["invoice"].as_str() else {
-            return Ok(err(400, "invoice"));
+            return Err(err(400, "invoice"));
         };
         let (inv_amount, hash) = match self.node.invoice_details(invoice) {
             Ok(v) => v,
-            Err(_) => return Ok(err(400, "invoice")),
+            Err(_) => return Err(err(400, "invoice")),
         };
         let asked = p["amount_msat"].as_u64();
         let amount = match (inv_amount, asked) {
             (Some(a), None) => a,
             (Some(a), Some(b)) if a == b => a,
-            (Some(_), Some(_)) => return Ok(err(400, "amount_mismatch")),
+            (Some(_), Some(_)) => return Err(err(400, "amount_mismatch")),
             (None, Some(b)) if b > 0 => b,
-            _ => return Ok(err(400, "amount_required")),
+            _ => return Err(err(400, "amount_required")),
         };
         if amount == 0 || amount > MAX_MONEY_MSAT {
-            return Ok(err(400, "amount_msat"));
+            return Err(err(400, "amount_msat"));
         }
+        Ok((invoice, amount, inv_amount, hash))
+    }
+
+    /// What paying an invoice would cost in routing fees now, and the limit to pay it with. Nothing is
+    /// held or sent.
+    fn quote(&self, node: &PublicKey, p: &Value) -> Result<Reply, LedgerError> {
+        let (invoice, amount, _, hash) = match self.payable(p) {
+            Ok(v) => v,
+            Err(r) => return Ok(r),
+        };
+        if self.ledger.invoice_owner(hash)?.is_some() {
+            return Ok((200, json!({ "internal": true, "fee_msat": 0, "max_fee_msat": 0 })));
+        }
+        let fee = match self.node.route_fee_msat(invoice, amount, fee_ceiling_msat(amount)) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("fortis-lsp: account quote of {amount} msat: {e}");
+                return Ok(err(422, "no_route"));
+            }
+        };
+        let spare = self.ledger.balance(node)?.free_msat().saturating_sub(amount);
+        Ok((
+            200,
+            json!({ "internal": false, "fee_msat": fee, "max_fee_msat": quoted_limit_msat(amount, fee, spare) }),
+        ))
+    }
+
+    fn pay(&self, node: &PublicKey, p: &Value) -> Result<Reply, LedgerError> {
+        let (invoice, amount, inv_amount, hash) = match self.payable(p) {
+            Ok(v) => v,
+            Err(r) => return Ok(r),
+        };
         // Another Fortis account's invoice: settle it in the ledger.
         if let Some(to) = self.ledger.invoice_owner(hash)? {
             if !self.node.is_our_invoice(invoice) {
@@ -539,10 +597,16 @@ impl AccountService {
                 Err(e) => Err(e),
             };
         }
+        // The limit the payer was quoted and confirmed; without one (an older app), the fixed cap.
+        let max_fee = match p["max_fee_msat"].as_u64() {
+            Some(f) if f > fee_ceiling_msat(amount) => return Ok(err(400, "max_fee_msat")),
+            Some(f) => f,
+            None => fee_cap_msat(amount),
+        };
         let id = send_hold_id(&hash);
         match self
             .ledger
-            .hold_send(node, &id, amount, amount.saturating_add(fee_cap_msat(amount)))
+            .hold_send(node, &id, amount, amount.saturating_add(max_fee))
         {
             Ok(()) => {}
             Err(LedgerError::InsufficientBalance) => return Ok(err(402, "insufficient")),
@@ -554,7 +618,7 @@ impl AccountService {
         } else {
             None
         };
-        if let Err(e) = self.node.send_bolt11(invoice, pay_amount) {
+        if let Err(e) = self.node.send_bolt11(invoice, pay_amount, max_fee) {
             eprintln!("fortis-lsp: account pay: {e}");
             self.ledger.settle_hold(&id, 0, 0, None)?;
             return Ok(err(502, "send_failed"));
@@ -832,17 +896,23 @@ impl AccountNode for LdkAccountNode {
         ))
     }
 
-    fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>) -> Result<(), String> {
+    fn route_fee_msat(&self, invoice: &str, amount_msat: u64, ceiling_msat: u64) -> Result<u64, String> {
+        let inv = invoice
+            .trim()
+            .parse::<ldk_node::lightning_invoice::Bolt11Invoice>()
+            .map_err(|e| e.to_string())?;
+        self.0.estimate_route_fee_msat(&inv, amount_msat, ceiling_msat).map_err(|e| e.to_string())
+    }
+
+    fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>, max_fee_msat: u64) -> Result<(), String> {
         let inv = invoice
             .trim()
             .parse::<ldk_node::lightning_invoice::Bolt11Invoice>()
             .map_err(|e| e.to_string())?;
         let p = self.0.bolt11_payment();
-        // The amount the hold was taken for: the one given, else the invoice's own.
-        let paid = amount_msat.or(inv.amount_milli_satoshis()).ok_or("amount_required")?;
         match amount_msat {
-            Some(a) => p.send_using_amount(&inv, a, route_params(paid)),
-            None => p.send(&inv, route_params(paid)),
+            Some(a) => p.send_using_amount(&inv, a, route_params(max_fee_msat)),
+            None => p.send(&inv, route_params(max_fee_msat)),
         }
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -962,6 +1032,9 @@ mod tests {
         invoices: Mutex<Vec<FakeInvoice>>,
         abandoned: Mutex<Vec<[u8; 32]>>,
         desc_hashes: Mutex<Vec<[u8; 32]>>,
+        /// The route fee a quote finds; `None` for no route.
+        route_fee: Option<u64>,
+        max_fees: Mutex<Vec<u64>>,
     }
 
     impl FakeNode {
@@ -1013,7 +1086,11 @@ mod tests {
                 .map(|(_, a, h)| (*a, *h))
                 .ok_or_else(|| "unknown invoice".into())
         }
-        fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>) -> Result<(), String> {
+        fn route_fee_msat(&self, _invoice: &str, _amount_msat: u64, _ceiling_msat: u64) -> Result<u64, String> {
+            self.route_fee.ok_or_else(|| "no route".into())
+        }
+        fn send_bolt11(&self, invoice: &str, amount_msat: Option<u64>, max_fee_msat: u64) -> Result<(), String> {
+            self.max_fees.lock().unwrap().push(max_fee_msat);
             if self.fail_send {
                 return Err("no route".into());
             }
@@ -1339,6 +1416,77 @@ mod tests {
         assert_eq!(off.lnurl_limits(), None);
     }
 
+    fn funded(name: &str, route_fee: Option<u64>, balance: u64) -> (AccountService, Arc<FakeNode>) {
+        let node = FakeNode { backing: 1_000_000, route_fee, ..Default::default() };
+        let (svc, node) = service(name, node, 1_000_000);
+        call(&svc, 1, "invoice", &format!(r#"{{"amount_msat":{balance}}}"#), &nonce(1));
+        svc.on_payment_received([1; 32], balance).unwrap();
+        node.foreign("lnbc-q", Some(90_000), [80; 32]);
+        (svc, node)
+    }
+
+    #[test]
+    fn a_quote_gives_the_route_fee_and_a_limit_with_a_margin_without_paying() {
+        let (svc, node) = funded("quote", Some(2_000), 200_000);
+        let (s, v) = call(&svc, 1, "quote", r#"{"invoice":"lnbc-q"}"#, &nonce(2));
+        assert_eq!(s, 200);
+        assert_eq!((v["internal"].as_bool(), v["fee_msat"].as_u64(), v["max_fee_msat"].as_u64()), (Some(false), Some(2_000), Some(3_000)));
+        assert!(node.sent.lock().unwrap().is_empty());
+        assert_eq!(call(&svc, 1, "balance", "{}", &nonce(3)).1["held_msat"], 0);
+    }
+
+    #[test]
+    fn a_quote_limit_shrinks_to_what_the_balance_can_spare_but_never_below_the_fee() {
+        let (svc, _) = funded("quote-spare", Some(8_000), 99_000);
+        let v = call(&svc, 1, "quote", r#"{"invoice":"lnbc-q"}"#, &nonce(2)).1;
+        assert_eq!((v["fee_msat"].as_u64(), v["max_fee_msat"].as_u64()), (Some(8_000), Some(9_000)));
+        // Cannot cover even the fee: the limit stays honest, and paying with it is refused.
+        let (svc, _) = funded("quote-short", Some(8_000), 95_000);
+        let v = call(&svc, 1, "quote", r#"{"invoice":"lnbc-q"}"#, &nonce(2)).1;
+        assert_eq!(v["max_fee_msat"].as_u64(), Some(10_000));
+        let (s, _) = call(&svc, 1, "pay", r#"{"invoice":"lnbc-q","max_fee_msat":10000}"#, &nonce(3));
+        assert_eq!(s, 402);
+    }
+
+    #[test]
+    fn a_quote_with_no_route_says_so() {
+        let (svc, _) = funded("quote-none", None, 200_000);
+        let (s, v) = call(&svc, 1, "quote", r#"{"invoice":"lnbc-q"}"#, &nonce(2));
+        assert_eq!((s, v["error"].as_str()), (422, Some("no_route")));
+    }
+
+    #[test]
+    fn a_quote_for_another_fortis_account_is_free() {
+        let (svc, _) = funded("quote-internal", None, 200_000);
+        let v = call(&svc, 2, "invoice", r#"{"amount_msat":50000}"#, &nonce(2)).1;
+        let inv = v["invoice"].as_str().unwrap();
+        let (s, v) = call(&svc, 1, "quote", &format!(r#"{{"invoice":"{inv}"}}"#), &nonce(3));
+        assert_eq!((s, v["internal"].as_bool(), v["fee_msat"].as_u64(), v["max_fee_msat"].as_u64()), (200, Some(true), Some(0), Some(0)));
+    }
+
+    #[test]
+    fn pay_with_a_quoted_limit_holds_it_and_hands_it_to_the_node() {
+        let (svc, node) = funded("pay-quoted", Some(2_000), 100_000);
+        let (s, _) = call(&svc, 1, "pay", r#"{"invoice":"lnbc-q","max_fee_msat":5000}"#, &nonce(2));
+        assert_eq!(s, 200);
+        assert_eq!(node.max_fees.lock().unwrap().as_slice(), &[5_000]);
+        assert_eq!(call(&svc, 1, "balance", "{}", &nonce(3)).1["held_msat"], 95_000);
+        svc.on_payment_resolved([80; 32], Some(2_000)).unwrap();
+        let b = call(&svc, 1, "balance", "{}", &nonce(4)).1;
+        assert_eq!((b["balance_msat"].as_u64(), b["held_msat"].as_u64()), (Some(8_000), Some(0)), "only the real fee is charged");
+    }
+
+    #[test]
+    fn pay_refuses_a_fee_limit_above_the_ceiling_and_keeps_the_old_cap_without_one() {
+        let (svc, node) = funded("pay-ceiling", Some(2_000), 500_000);
+        let over = fee_ceiling_msat(90_000) + 1;
+        let (s, v) = call(&svc, 1, "pay", &format!(r#"{{"invoice":"lnbc-q","max_fee_msat":{over}}}"#), &nonce(2));
+        assert_eq!((s, v["error"].as_str()), (400, Some("max_fee_msat")));
+        assert!(node.sent.lock().unwrap().is_empty());
+        assert_eq!(call(&svc, 1, "pay", r#"{"invoice":"lnbc-q"}"#, &nonce(3)).0, 200);
+        assert_eq!(node.max_fees.lock().unwrap().as_slice(), &[fee_cap_msat(90_000)]);
+    }
+
     #[test]
     fn pay_holds_amount_plus_fee_cap_and_debits_the_actual_fee() {
         let (svc, node) = service("pay", FakeNode::with_backing(1_000_000), 1_000_000);
@@ -1370,7 +1518,7 @@ mod tests {
         assert_eq!(fee_cap_msat(1_000_000), 10_000);
         assert_eq!(fee_cap_msat(100_000_000), 1_000_000);
         // What LDK is told is the same number, so the LSP cannot spend more than it held.
-        assert_eq!(route_params(5_000_000).unwrap().max_total_routing_fee_msat, Some(50_000));
+        assert_eq!(route_params(fee_cap_msat(5_000_000)).unwrap().max_total_routing_fee_msat, Some(50_000));
     }
 
     #[test]

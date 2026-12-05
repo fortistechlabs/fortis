@@ -115,6 +115,11 @@ data class LnPlanPreview(
     /** An offer paid from the channel by first moving the amount (plus a fee reserve) to the Fortis
      *  balance, from where the LSP pays it. */
     val viaAccountTopUp: Boolean = false,
+    /** Set when the LSP quoted this account payment: the invoice it quoted, the amount to name with it
+     *  (amountless invoices), and the most the fee may be. [feeEstimateMsat] is then the quoted fee. */
+    val quotedInvoice: String? = null,
+    val quotedAmountMsat: ULong? = null,
+    val maxFeeMsat: ULong? = null,
     /** The Lightning wallet ("ln" / "ln-xbt") that pays it. */
     val walletChain: String = LN_CHAIN,
 )
@@ -776,7 +781,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      *  invoice. Only an invoice of [side]'s chain is paid (else [uniffi.wallet_ffi.LnFfiException.WrongChain]). */
     private suspend fun payFromAccount(side: LnSide, p: LnPlanPreview): String {
         val s = accountSigner(side) ?: throw com.fortis.wallet.lightning.AccountError.Network("not started")
-        val node = side.session.currentNode ?: throw com.fortis.wallet.lightning.AccountError.Network("not started")
         val offer = when (val t = p.target) {
             is uniffi.wallet_ffi.LnTarget.Bolt12Offer -> t.offer
             is uniffi.wallet_ffi.LnTarget.Unified ->
@@ -784,6 +788,18 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             else -> null
         }
         if (offer != null) return payOfferFromAccount(side, s, p, offer)
+        val (invoice, amount) = p.quotedInvoice?.let { it to p.quotedAmountMsat } ?: accountInvoice(side, p)
+        val r = withContext(Dispatchers.IO) { side.account.pay(s, invoice, amount, p.maxFeeMsat) }
+        side.accountSendBase = side.accountBalance?.balanceMsat ?: 0uL
+        side.accountSendUntilMs = System.currentTimeMillis() + 90_000L
+        side.accountSending = true
+        return r.paymentHash
+    }
+
+    /** The invoice an account payment of [p] pays (fetched, for LNURL / a Lightning Address), and the
+     *  amount to name with it (amountless invoices only). Only an invoice of [side]'s chain. */
+    private suspend fun accountInvoice(side: LnSide, p: LnPlanPreview): Pair<String, ULong?> {
+        val node = side.session.currentNode ?: throw com.fortis.wallet.lightning.AccountError.Network("not started")
         val (invoice, amount) = when (val t = p.target) {
             is uniffi.wallet_ffi.LnTarget.Bolt11 -> t.invoice to (if (t.amountMsat == null) p.amountMsat else null)
             is uniffi.wallet_ffi.LnTarget.Unified -> when (val l = t.lightning) {
@@ -798,11 +814,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             side.session.chain,
             uniffi.wallet_ffi.LnTarget.Bolt11(invoice = invoice, amountMsat = null, description = "", expirySecs = 0uL),
         )
-        val r = withContext(Dispatchers.IO) { side.account.pay(s, invoice, amount) }
-        side.accountSendBase = side.accountBalance?.balanceMsat ?: 0uL
-        side.accountSendUntilMs = System.currentTimeMillis() + 90_000L
-        side.accountSending = true
-        return r.paymentHash
+        return invoice to amount
     }
 
     /** A BOLT12 offer from the Fortis balance: the LSP fetches the invoice and pays; waits for how it ended. */
@@ -3511,15 +3523,17 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             is uniffi.wallet_ffi.LnTarget.OnChain ->
                 Triple("", null, target.address)
         }
+        val isOffer = target is uniffi.wallet_ffi.LnTarget.Bolt12Offer ||
+            (target is uniffi.wallet_ffi.LnTarget.Unified &&
+                target.lightning is uniffi.wallet_ffi.LnUnifiedLightning.Bolt12Offer)
+        val accountFreeMsat = side.accountBalance?.freeMsat ?: 0uL
         val route = com.fortis.wallet.lightning.payRoute(
-            amountMsat, feeMsat, side.session.sendableMsat, side.accountBalance?.freeMsat ?: 0uL,
-            isOffer = target is uniffi.wallet_ffi.LnTarget.Bolt12Offer ||
-                (target is uniffi.wallet_ffi.LnTarget.Unified &&
-                    target.lightning is uniffi.wallet_ffi.LnUnifiedLightning.Bolt12Offer),
+            amountMsat, feeMsat, side.session.sendableMsat, accountFreeMsat,
+            isOffer = isOffer,
             accountMaxMsat = side.accountBalance?.maxMsat ?: 0uL,
             accountBalanceMsat = side.accountBalance?.balanceMsat ?: 0uL,
         )
-        pendingLn = LnPlanPreview(
+        val preview = LnPlanPreview(
             target = target,
             amountMsat = amountMsat,
             feeEstimateMsat = feeMsat,
@@ -3530,6 +3544,48 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             viaAccountTopUp = route == com.fortis.wallet.lightning.PayRoute.ChannelViaAccount,
             walletChain = side.walletChain,
         )
+        if (com.fortis.wallet.lightning.shouldQuoteAccount(route, amountMsat, accountFreeMsat, isOffer)) {
+            quoteThenReview(side, preview, accountFreeMsat)
+        } else {
+            pendingLn = preview
+        }
+    }
+
+    /** Review of a payment from the Fortis balance: the LSP finds a route and says its fee before the
+     *  confirm sheet opens. A server without quotes shows [preview] as it is. */
+    private fun quoteThenReview(side: LnSide, preview: LnPlanPreview, accountFreeMsat: ULong) {
+        if (reviewing) return
+        reviewing = true
+        wrap {
+            try {
+                val s = accountSigner(side) ?: throw com.fortis.wallet.lightning.AccountError.Network("not started")
+                val (invoice, amount) = try {
+                    accountInvoice(side, preview)
+                } catch (e: uniffi.wallet_ffi.LnFfiException.WrongChain) {
+                    throw Exception(wrongChainText(side.walletChain, preview.target))
+                }
+                val quote = withContext(Dispatchers.IO) { side.account.quote(s, invoice, amount) }
+                if (quote == null) {
+                    pendingLn = preview
+                    return@wrap
+                }
+                val short = com.fortis.wallet.lightning.quoteShortfallMsat(preview.amountMsat, quote, accountFreeMsat)
+                if (short > 0uL) {
+                    val feeSat = com.fortis.wallet.ui.displaySatFromMsat(quote.feeMsat)
+                    val shortSat = com.fortis.wallet.ui.displaySatFromMsat(short)
+                    throw Exception(str(R.string.ln_account_fee_short, feeSat.toString(), shortSat.toString()))
+                }
+                pendingLn = preview.copy(
+                    viaAccount = true,
+                    feeEstimateMsat = quote.feeMsat,
+                    quotedInvoice = invoice,
+                    quotedAmountMsat = amount,
+                    maxFeeMsat = quote.maxFeeMsat,
+                )
+            } finally {
+                reviewing = false
+            }
+        }
     }
 
     fun confirmLightningSend() {
@@ -3643,6 +3699,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 str(R.string.ln_err_amount_out_of_range_range, (t.minMsat / 1000uL).toString(), (t.maxMsat / 1000uL).toString())
             is com.fortis.wallet.lightning.LnFfiError ->
                 com.fortis.wallet.ui.screens.lnErrorText(t) { res, args -> str(res, *args) }
+            is com.fortis.wallet.lightning.AccountError.NoRoute -> str(R.string.ln_account_no_route)
+            is com.fortis.wallet.lightning.AccountError.SendFailed -> str(R.string.ln_account_send_failed)
             else -> t.message ?: t.toString()
         }
     }

@@ -33,6 +33,10 @@ data class AccountEntry(
 
 data class AccountPayResult(val internal: Boolean, val paymentHash: String)
 
+/** What paying an invoice from the account would cost now: the route's fee, and the most the payment may
+ *  spend on fees ([maxFeeMsat], the fee plus a margin). [internal]: another Fortis account's, free. */
+data class AccountQuote(val internal: Boolean, val feeMsat: ULong, val maxFeeMsat: ULong)
+
 sealed class AccountError(msg: String) : Exception(msg) {
     /** Fortis holds as much as it will; a receive of [minChannelSat]+ opens a channel instead. */
     class CustodyFull(val minChannelSat: Long) : AccountError("custody_full")
@@ -40,6 +44,10 @@ sealed class AccountError(msg: String) : Exception(msg) {
     class Auth(reason: String) : AccountError("auth: $reason")
     class Rejected(reason: String) : AccountError(reason)
     class Network(msg: String) : AccountError(msg)
+    /** The LSP finds no route to the recipient within its fee ceiling. Nothing was sent. */
+    class NoRoute : AccountError("no_route")
+    /** The LSP could not start the payment; the balance is untouched. */
+    class SendFailed : AccountError("send_failed")
     /** The server's reason (`length`, `characters`, `edges`, `double_dot`, `reserved`, `missing`). */
     class NameInvalid(val reason: String) : AccountError("name_invalid: $reason")
     class NameTaken : AccountError("name_taken")
@@ -115,6 +123,8 @@ class FortisAccount(
             status == 409 && o?.optString("error") == "has_name" -> AccountError.HasName()
             status == 400 && o?.optString("error") == "name_invalid" -> AccountError.NameInvalid(o.optString("reason"))
             status == 402 -> AccountError.Insufficient()
+            status == 422 && o?.optString("error") == "no_route" -> AccountError.NoRoute()
+            status == 502 && o?.optString("error") == "send_failed" -> AccountError.SendFailed()
             status == 401 -> AccountError.Auth(o?.optString("reason").orEmpty())
             status in 400..499 -> AccountError.Rejected(o?.optString("error")?.ifBlank { null } ?: "http $status")
             else -> AccountError.Network("http $status")
@@ -136,10 +146,26 @@ class FortisAccount(
         return JSONObject(call(signer, "invoice", p)).getString("invoice")
     }
 
-    /** Pays a BOLT11 invoice from this account (`amountMsat` for an amountless one). */
-    suspend fun pay(signer: AccountSigner, invoice: String, amountMsat: ULong?): AccountPayResult {
+    /** The fee for paying [invoice] from this account now; nothing is paid. Null from a server that
+     *  does not give quotes. */
+    suspend fun quote(signer: AccountSigner, invoice: String, amountMsat: ULong?): AccountQuote? {
         val p = JSONObject().put("invoice", invoice)
         if (amountMsat != null) p.put("amount_msat", amountMsat.toLong())
+        val o = try {
+            JSONObject(call(signer, "quote", p))
+        } catch (e: AccountError.Rejected) {
+            if (e.message == "unknown_op") return null
+            throw e
+        }
+        return AccountQuote(o.optBoolean("internal"), o.getLong("fee_msat").toULong(), o.getLong("max_fee_msat").toULong())
+    }
+
+    /** Pays a BOLT11 invoice from this account (`amountMsat` for an amountless one), spending at most
+     *  the quoted [maxFeeMsat] on routing fees (without one, the server's fixed cap). */
+    suspend fun pay(signer: AccountSigner, invoice: String, amountMsat: ULong?, maxFeeMsat: ULong? = null): AccountPayResult {
+        val p = JSONObject().put("invoice", invoice)
+        if (amountMsat != null) p.put("amount_msat", amountMsat.toLong())
+        if (maxFeeMsat != null) p.put("max_fee_msat", maxFeeMsat.toLong())
         val o = JSONObject(call(signer, "pay", p))
         return AccountPayResult(o.optBoolean("internal"), o.optString("payment_hash"))
     }

@@ -2,6 +2,15 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.7.22 (48) — 2026-12-05
+
+- Paying from your Fortis balance: Review now asks the server for the route first and shows the real routing fee
+  before you confirm. Only the fee the route actually costs is charged. Before, the fee was limited to 1 sat on
+  small payments, and a payment whose route cost more failed with "http 502".
+- If your balance cannot cover the amount plus the fee, the app says how many sats you are short.
+- A payment that finds no route, or cannot be started, now says so instead of "http 502". Nothing is taken from
+  your balance.
+
 ## 0.7.21 (47) — 2026-12-01
 
 - Move to Lightning: adding to a channel that is already open no longer sends your deposit back to your on-chain

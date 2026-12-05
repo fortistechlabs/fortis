@@ -1124,10 +1124,18 @@ internal fun LnConfirmSheet(vm: WalletViewModel, p: com.fortis.wallet.LnPlanPrev
                 }
                 kv(stringResource(R.string.confirm_ln_expiry), expLabel)
             }
-            kv(
-                stringResource(R.string.confirm_ln_fee_estimate),
-                stringResource(R.string.confirm_ln_fee_estimate_value, fmt(feeEstimateSat), unit),
-            )
+            val maxFee = p.maxFeeMsat
+            if (maxFee != null) {
+                kv(
+                    stringResource(R.string.confirm_ln_fee_quoted),
+                    stringResource(R.string.confirm_ln_fee_quoted_value, fmt(feeEstimateSat), fmt(displaySatFromMsat(maxFee)), unit),
+                )
+            } else {
+                kv(
+                    stringResource(R.string.confirm_ln_fee_estimate),
+                    stringResource(R.string.confirm_ln_fee_estimate_value, fmt(feeEstimateSat), unit),
+                )
+            }
             if (vm.sending) {
                 Text(stringResource(R.string.send_ln_sending), style = FxType.meta, color = Fx.textDim)
                 vm.sendingNote?.let { Text(it, style = FxType.meta, color = Fx.textDim) }

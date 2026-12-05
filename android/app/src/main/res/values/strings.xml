@@ -554,6 +554,8 @@
     <string name="confirm_ln_expiry_mins">%1$dm</string>
     <string name="confirm_ln_fee_estimate">Estimated routing fee</string>
     <string name="confirm_ln_fee_estimate_value">up to %1$s %2$s</string>
+    <string name="confirm_ln_fee_quoted">Routing fee</string>
+    <string name="confirm_ln_fee_quoted_value">%1$s %3$s (never more than %2$s)</string>
     <string name="toast_ln_received">Received ⚡ %1$s sat</string>
     <string name="history_ln_send">⚡ send</string>
     <string name="history_ln_receive">⚡ receive</string>
@@ -617,6 +619,9 @@
     <string name="ln_receive_to_account">This payment will be held by Fortis on your Fortis balance.</string>
     <string name="ln_account_custody_full">Fortis can\'t hold more small balances right now — receive at least %1$s sat to open your own channel.</string>
     <string name="ln_history_converted">Moved into your channel</string>
+    <string name="ln_account_no_route">No route to this recipient was found. Nothing was sent.</string>
+    <string name="ln_account_send_failed">The payment could not be started. Nothing was taken from your balance.</string>
+    <string name="ln_account_fee_short">The routing fee for this payment is %1$s sat. Your balance is %2$s sat short: send less or add funds.</string>
     <string name="ln_account_offer_unsupported">Offers can\'t be paid from the Fortis balance yet.</string>
     <string name="ln_account_history_title">Held by Fortis</string>
     <string name="ln_account_received">Received</string>

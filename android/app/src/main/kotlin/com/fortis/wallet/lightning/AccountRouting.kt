@@ -55,6 +55,17 @@ fun payRoute(
     }
 }
 
+/** Whether to ask the LSP for a fee quote: the channel cannot pay and the Fortis balance holds at least
+ *  the amount, so only the route's real fee says what fits. Offers have no invoice to quote. */
+fun shouldQuoteAccount(route: PayRoute, amountMsat: ULong, accountFreeMsat: ULong, isOffer: Boolean): Boolean =
+    !isOffer && (route == PayRoute.Account || (route == PayRoute.Insufficient && accountFreeMsat >= amountMsat))
+
+/** How much more the Fortis balance needs to pay [amountMsat] plus the quoted fee; zero when it fits. */
+fun quoteShortfallMsat(amountMsat: ULong, quote: AccountQuote, accountFreeMsat: ULong): ULong {
+    val needed = amountMsat + quote.feeMsat
+    return if (needed > accountFreeMsat) needed - accountFreeMsat else 0uL
+}
+
 /** The channel payment of a move to the Fortis balance whose outcome the app never got (the wait ended, or the
  *  payment was still pending): the newest outgoing payment of exactly [amountMsat] started at or after
  *  [sinceSecs], not failed (a failed one moved nothing) and not already in [known]. Its id is then remembered,

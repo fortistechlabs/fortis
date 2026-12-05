@@ -16,8 +16,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use common::{poll, test_seed, wait_event, Lsp, Payer, Regtest, TempDir, Vss};
 use fortis_lightning::{ChainSource, Node, NodeConfig, VssConfig};
+use ldk_node::bitcoin::hashes::{sha256, Hash};
+use ldk_node::bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
 use ldk_node::bitcoin::Network;
-use ldk_node::lightning_invoice::{Bolt11Invoice, Bolt11InvoiceDescription, Description};
+use ldk_node::lightning::routing::gossip::RoutingFees;
+use ldk_node::lightning::routing::router::{RouteHint, RouteHintHop};
+use ldk_node::lightning_invoice::{Bolt11Invoice, Bolt11InvoiceDescription, Currency, Description, InvoiceBuilder};
+use ldk_node::lightning_types::payment::PaymentSecret;
 use ldk_node::Event;
 use serde_json::{json, Value};
 
@@ -215,4 +220,62 @@ fn small_amounts_live_in_the_account_and_convert_over_the_cap() {
     // (The reusable BOLT12 offer is not covered here: an offer needs the LSP
     // to be in the network graph as an announced node, which this regtest
     // LSP is not. Unit-tested in account_api.rs; checked on mainnet.)
+}
+
+/// An invoice of a node reachable only through `via`, which charges `fee_msat` to forward to it.
+fn invoice_behind(via: PublicKey, fee_msat: u32, amount_msat: u64) -> String {
+    let secp = Secp256k1::new();
+    let payee = SecretKey::from_slice(&[0x77; 32]).unwrap();
+    let hop = RouteHintHop {
+        src_node_id: via,
+        short_channel_id: 0x0001_0000_0100_0001,
+        fees: RoutingFees { base_msat: fee_msat, proportional_millionths: 0 },
+        cltv_expiry_delta: 40,
+        htlc_minimum_msat: None,
+        htlc_maximum_msat: None,
+    };
+    InvoiceBuilder::new(Currency::Regtest)
+        .description("far".into())
+        .payment_hash(sha256::Hash::hash(b"far away"))
+        .payment_secret(PaymentSecret([9; 32]))
+        .current_timestamp()
+        .min_final_cltv_expiry_delta(24)
+        .amount_milli_satoshis(amount_msat)
+        .private_route(RouteHint(vec![hop]))
+        .build_signed(|h| secp.sign_ecdsa_recoverable(h, &payee))
+        .unwrap()
+        .to_string()
+}
+
+/// A route costing more than the fixed 1 sat cap (FT-713FAEBF, "http 502"): without a quote the LSP
+/// cannot start the payment; the quote finds the fee, and paying with its limit starts it.
+#[test]
+#[ignore = "needs fortis-lsp built, FORTIS_BTC_BITCOIND, FORTIS_VSS_SERVER, initdb/pg_ctl"]
+fn a_quoted_fee_limit_pays_where_the_fixed_cap_finds_no_route() {
+    let rt = Regtest::start();
+    let vss = Vss::start();
+    let lsp = Lsp::start(&rt, &[("custody_max_sat", "1000000"), ("account_max_sat", "50000")]);
+    let dirs = TempDir::new("account-quote");
+    let a = client(&rt, &lsp, &vss, &dirs, "a", 0x43);
+    let payer = Payer::start(&rt, &lsp);
+    payer.give_lsp_liquidity(&rt, &lsp, 500_000, 300_000);
+    let (s, v) = account(&lsp, &a, "invoice", json!({ "amount_msat": 100 * SAT }));
+    assert_eq!(s, 200, "{v}");
+    payer.pay(v["invoice"].as_str().unwrap());
+    poll("100 sat credited", 30, || (balance_msat(&lsp, &a) == 100 * SAT).then_some(()));
+
+    let inv = invoice_behind(payer.node.node_id(), 3_000, 90 * SAT);
+    let (s, v) = account(&lsp, &a, "pay", json!({ "invoice": inv }));
+    assert_eq!((s, v["error"].as_str()), (502, Some("send_failed")), "{v}\n{}", lsp.stderr());
+
+    let (s, v) = account(&lsp, &a, "quote", json!({ "invoice": inv }));
+    assert_eq!((s, v["fee_msat"].as_u64(), v["max_fee_msat"].as_u64()), (200, Some(3_000), Some(4_000)), "{v}\n{}", lsp.stderr());
+
+    let (s, v) = account(&lsp, &a, "pay", json!({ "invoice": inv, "max_fee_msat": 4_000 }));
+    assert_eq!(s, 200, "{v}\n{}", lsp.stderr());
+    // The far node does not exist, so the payment fails on the way and the whole balance returns.
+    poll("hold released", 90, || {
+        let (_, v) = account(&lsp, &a, "balance", json!({}));
+        (v["held_msat"] == 0 && v["balance_msat"] == 100 * SAT).then_some(())
+    });
 }

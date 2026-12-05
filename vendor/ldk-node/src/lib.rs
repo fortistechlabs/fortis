@@ -840,6 +840,39 @@ impl Node {
 		self.channel_manager.get_our_node_id()
 	}
 
+	/// FORTIS PATCH: the routing fee, in msat, of the route this node would take now to pay
+	/// `amount_msat` of `invoice`, looking at routes costing at most `max_total_routing_fee_msat`.
+	/// Nothing is sent. The payment itself may use another route (liquidity is only known by trying).
+	pub fn estimate_route_fee_msat(
+		&self, invoice: &lightning_invoice::Bolt11Invoice, amount_msat: u64,
+		max_total_routing_fee_msat: u64,
+	) -> Result<u64, Error> {
+		use lightning::routing::router::{PaymentParameters, RouteParameters, Router as _};
+
+		if !*self.is_running.read().unwrap() {
+			return Err(Error::NotRunning);
+		}
+		let mut route_params = RouteParameters::from_payment_params_and_value(
+			PaymentParameters::from_bolt11_invoice(invoice),
+			amount_msat,
+		);
+		route_params.max_total_routing_fee_msat = Some(max_total_routing_fee_msat);
+		let channels = self.channel_manager.list_usable_channels();
+		let first_hops: Vec<&LdkChannelDetails> = channels.iter().collect();
+		self._router
+			.find_route(
+				&self.channel_manager.get_our_node_id(),
+				&route_params,
+				Some(&first_hops),
+				self.channel_manager.compute_inflight_htlcs(),
+			)
+			.map(|route| route.get_total_fees())
+			.map_err(|e| {
+				log_error!(self.logger, "Failed to find a route to quote {}msat: {}", amount_msat, e);
+				Error::PaymentSendingFailed
+			})
+	}
+
 	/// Returns our own listening addresses.
 	pub fn listening_addresses(&self) -> Option<Vec<SocketAddress>> {
 		self.config.listening_addresses.clone()
