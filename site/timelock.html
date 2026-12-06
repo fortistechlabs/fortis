@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timelock — Fortis Wallet</title>
+<meta name="description" content="Timelock in Fortis Wallet: lock part of an on-chain BTC or XBT balance until a time you choose, enforced by Bitcoin Script on the chain itself. No early exit, nothing held by Fortis.">
+<meta property="og:title" content="Timelock in Fortis Wallet">
+<meta property="og:description" content="Lock coins until a time you choose. The lock is a Bitcoin Script on the chain, so until then nobody can spend them: not you, not the app, not Fortis.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://fortistechlabs.com/timelock">
+<meta property="og:image" content="https://fortistechlabs.com/og-wallet-2026-10.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><img src="/icon.svg" alt=""> Fortis Tech Labs</a>
+    <span class="links">
+      <a href="/#wallet">Wallet</a>
+      <a href="/swaps">Swaps</a>
+      <a href="/lightning">Lightning</a>
+      <a href="/timelock" aria-current="page">Timelock</a>
+      <a href="https://github.com/fortistechlabs/fortis" target="_blank" rel="noopener">Source</a>
+      <a href="/privacy">Privacy</a>
+    </span>
+  </nav>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Fortis Wallet · Timelock · Android</div>
+    <h1>Lock coins until a time you choose</h1>
+    <p>Put part of an on-chain Bitcoin BTC or Bitcoin XBT balance out of your own reach, for anything from an hour to ten years. The lock is a Bitcoin Script on the chain itself, so until the time passes nobody can spend those coins: not you, not the app, not Fortis. There is no early exit.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="lead">On a software on-chain wallet, open the <strong>Timelock</strong> tab.</p>
+    <dl class="facts">
+      <div>
+        <dt>1 · Lock</dt>
+        <dd>Enter an amount and a duration in hours or days. The review screen names the amount, the exact unlock date and the chain, and warns that this can't be undone before then. Confirm, and the coins are sent to a lock on the chain.</dd>
+      </div>
+      <div>
+        <dt>2 · Wait</dt>
+        <dd>Your locks sit at the top of the tab with their unlock time. Until the chain's own clock reaches that time, the coins can't move, even if someone has your phone.</dd>
+      </div>
+      <div>
+        <dt>3 · Unlock</dt>
+        <dd>When the time has passed, <strong>Unlock now</strong> pays the coins back to a fresh address in the same wallet, and opening a lock needs no extra fee from Fortis. With <strong>Unlock automatically when ready</strong> (on by default), the app does it for you while the wallet is open. Finished locks move to <strong>Your lock history</strong>.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Why you can trust it</h2>
+    <p class="lead">The guarantee comes from Bitcoin's consensus rules, not from our software.</p>
+    <dl class="facts">
+      <div>
+        <dt>Enforced by the chain</dt>
+        <dd>The lock uses <code>OP_CHECKLOCKTIMEVERIFY</code>. Every node on the network rejects a spend that comes too early, whatever app made it.</dd>
+      </div>
+      <div>
+        <dt>Nothing held by Fortis</dt>
+        <dd>No server, no custody. The coins sit in a script only your key can spend, and only after the time has passed.</dd>
+      </div>
+      <div>
+        <dt>Your phrase is enough</dt>
+        <dd>The lock key is a normal key from your recovery phrase. Restore the phrase on a new phone and the wallet finds your locks again from its history and can unlock them.</dd>
+      </div>
+      <div>
+        <dt>Open to other software</dt>
+        <dd>A lock can be backed up as text, with a descriptor that other Bitcoin software can read, so you aren't depending on Fortis to get your coins out.</dd>
+      </div>
+      <div>
+        <dt>BTC and XBT</dt>
+        <dd>Works on both chains. The time is a timestamp, not a block height, so the same duration means the same on both. It is accurate to about an hour.</dd>
+      </div>
+      <div>
+        <dt>Replay-protected</dt>
+        <dd>As with swaps, every lock transaction is valid on one chain only, so locking BTC never locks the same coins on XBT or the other way round.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Good to know</h2>
+    <dl class="facts">
+      <div><dt>No early exit</dt><dd>There is no emergency key, no support request and no override. If you lock coins for a year, they are out of reach for a year. That is the point.</dd></div>
+      <div><dt>Limits</dt><dd>From 1 hour to 10 years, and at least 20,000&nbsp;sat per lock so the unlock fee can always be paid.</dd></div>
+      <div><dt>Fees</dt><dd>Locking pays the same service fee as a Send, shown when you review it, plus the network fee. Unlocking costs only the network fee, taken from the locked coins.</dd></div>
+      <div><dt>Where</dt><dd>Android, on software on-chain wallets on mainnet. Not yet in the web wallet.</dd></div>
+      <div><dt>Not the screen lock</dt><dd>The app's own fingerprint or PIN lock, labelled <strong>Screen lock</strong>, is a different thing. It protects the app; a timelock protects your coins from everyone, including you.</dd></div>
+    </dl>
+    <p class="warn" style="font-size:14px; margin-top:26px">A lock cannot be undone before its time. Start with a small amount and a short duration to see how it works.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <span>&copy; Fortis Tech Labs 2026</span>
+    <span>
+      <a href="/">Home</a> &nbsp;·&nbsp;
+      <a href="https://github.com/fortistechlabs/fortis" target="_blank" rel="noopener">Source</a> &nbsp;·&nbsp;
+      <a href="/privacy">Privacy Policy</a> &nbsp;·&nbsp;
+      <a href="mailto:support@fortistechlabs.com">support@fortistechlabs.com</a>
+    </span>
+  </div>
+</footer>
+
+<script src="/gallery.js" defer></script>
+</body>
+</html>
