@@ -39,6 +39,10 @@ WHAT YOU CAN DO
   (fast / normal / slow, or a custom sat/vB rate), review, and sign.
 • Tap any transaction to open it in a public block explorer.
 • Switch between the Bitcoin and XBT chains.
+• Timelock: lock part of an on-chain balance until a time you choose, from an
+  hour to ten years. The lock is a Bitcoin Script on the chain itself, so nobody
+  can spend those coins early, not you, not the app, not fortis. There is no
+  early exit. A restored phrase finds your locks again.
 
 BUILT FOR SELF-CUSTODY
 • Keys are encrypted at rest with a key derived from your password.

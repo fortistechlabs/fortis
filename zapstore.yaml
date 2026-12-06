@@ -39,6 +39,7 @@ description: |
   - Your recovery phrase is encrypted on the phone (Argon2id + XChaCha20-Poly1305) and never sent anywhere.
   - Every screen is kept out of screenshots, screen recordings and the recent-apps view.
   - Swap BTC <-> XBT with another person: atomic and non-custodial (on-chain HTLCs, nobody holds your coins in the middle). Post an offer, take one from the list, or swap privately by code; it runs in the background, a cancelled match releases your coins back within minutes, and "Find my swaps" recovers them from your phrase on a new phone.
+  - Timelock: lock part of an on-chain BTC or XBT balance until a time you choose, from an hour to ten years. It's a Bitcoin Script on the chain itself, so nobody can spend those coins early, not you, not the app, not Fortis, and there is no early exit. A restored phrase finds your locks again. Details: https://fortistechlabs.com/timelock
   - 12- or 24-word BIP-39 phrase, BIP-84 native SegWit, optional passphrase.
   - Up to 10 named wallets, any mix of XBT and BTC, from the one phrase.
   - Send and receive with QR codes, a built-in camera scanner, or paste.
