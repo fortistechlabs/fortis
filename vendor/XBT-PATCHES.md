@@ -1,9 +1,10 @@
 # XBT patches to vendored crates
 
 The LDK changes are also published as forks, as branches off the release tags they patch:
-[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.7) and
-[`donaldevine/ldk-node`](https://github.com/donaldevine/ldk-node/tree/xbt-patches) (v0.7.1). They are not
-proposed upstream. The `esplora-client` and `tiny_http` patches below are not in a fork.
+[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.7),
+[`donaldevine/ldk-node`](https://github.com/donaldevine/ldk-node/tree/xbt-patches) (v0.7.1) and
+[`donaldevine/rust-esplora-client`](https://github.com/donaldevine/rust-esplora-client/tree/xbt-patches) (v0.12.3).
+They are not proposed upstream. The `tiny_http` patches below are not in a fork.
 
 Every change to the crates in this directory that make LDK 0.2.7 speak
 Lightning on the Bitcoin BLAKE2b chain (XBT) is listed here, and each changed
