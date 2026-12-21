@@ -3161,6 +3161,36 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelPending() { pending = null }
 
+    /** One wallet's line in the Settings key-exposure scan: [exposure] null = it could not be checked. */
+    data class ExposureResult(val name: String, val chain: String, val exposure: KeyExposure?)
+
+    var exposureScan by mutableStateOf<List<ExposureResult>?>(null); private set
+    var exposureScanning by mutableStateOf(false); private set
+
+    /** Scan every on-chain wallet (watch-only ones too) for coins on addresses whose key is already public. */
+    fun scanKeyExposure() {
+        if (exposureScanning) return
+        exposureScanning = true
+        exposureScan = null
+        viewModelScope.launch {
+            try {
+                exposureScan = wallets.filter { !it.isLightning }.map { w ->
+                    val ex = runCatching {
+                        val b = if (w.id == config?.id) active() else {
+                            val sess = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) }
+                                ?: return@runCatching null
+                            overviewBackend(w, sess)
+                        }
+                        b.balances().exposure
+                    }.getOrNull()
+                    ExposureResult(w.display, w.chain, ex)
+                }
+            } finally {
+                exposureScanning = false
+            }
+        }
+    }
+
     /** Quantum-exposed coins (their address already revealed its key): plan sweeping just those to this
      *  wallet's next fresh receive address. The review sheet then signs and sends it as any payment. */
     fun moveExposedCoins() {

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -934,6 +935,26 @@ private fun SettingsTab(vm: WalletViewModel) {
             }
         }
 
+        if (vm.wallets.any { !it.isLightning }) GlassCard {
+            Text(stringResource(R.string.exposure_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.exposure_body), style = FxType.meta, color = Fx.textFaint)
+            GhostButton(
+                stringResource(if (vm.exposureScanning) R.string.exposure_scanning else R.string.exposure_action),
+                enabled = !vm.exposureScanning, dense = true,
+            ) { vm.scanKeyExposure() }
+            vm.exposureScan?.forEach { r ->
+                val ex = r.exposure
+                Text(
+                    when {
+                        ex == null -> stringResource(R.string.exposure_unchecked, r.name)
+                        ex.any -> stringResource(R.string.exposure_found, r.name, ex.addresses, fmtCoin(ex.sat), chainUnit(r.chain))
+                        else -> stringResource(R.string.exposure_clear, r.name)
+                    },
+                    style = FxType.meta, color = if (ex?.any == true) Fx.warn else Fx.text,
+                )
+            }
+        }
+
         if (vm.seedWallets.isNotEmpty()) GlassCard {
             Text(stringResource(R.string.swap_recover_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.swap_recover_body), style = FxType.meta, color = Fx.textFaint)
@@ -1093,7 +1114,7 @@ private fun WalletTab(vm: WalletViewModel) {
                 // card's full width and a long name or hint can't push Lock out.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(caps(c.display), style = FxType.label, modifier = Modifier.weight(1f))
-                    TextButton({ vm.lock() }) { Text(stringResource(R.string.action_lock), color = Fx.textDim) }
+                    IconButton({ vm.lock() }) { Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.action_lock), tint = Fx.textDim) }
                 }
                 Column {
                     // Whole part, fraction and unit as separate items: a figure too

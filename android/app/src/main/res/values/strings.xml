@@ -211,6 +211,13 @@
     <string name="wallet_key_exposed">Quantum risk: %1$d address(es) holding %2$s %3$s have already revealed their public key. Send those coins to a fresh address.</string>
     <string name="wallet_key_exposed_move">Move to a fresh address</string>
     <string name="swap_retired">New swaps are no longer offered. Swaps already under way still finish or refund here.</string>
+    <string name="exposure_title">Quantum key check</string>
+    <string name="exposure_body">Looks through every on-chain wallet, watch-only ones included, for coins on addresses that have already revealed their public key.</string>
+    <string name="exposure_action">Check my wallets</string>
+    <string name="exposure_scanning">Checking…</string>
+    <string name="exposure_clear">%1$s: no exposed keys</string>
+    <string name="exposure_found">%1$s: %2$d address(es) holding %3$s %4$s are exposed</string>
+    <string name="exposure_unchecked">%1$s: could not be checked</string>
     <string name="wallet_pending">%1$s %2$s pending</string>
     <string name="wallet_block">block %1$s</string>
     <string name="wallet_rescanning">rescanning %1$d%%</string>

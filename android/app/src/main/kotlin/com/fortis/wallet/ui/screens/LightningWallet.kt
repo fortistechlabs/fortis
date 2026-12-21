@@ -12,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -187,7 +189,7 @@ fun LightningWalletTab(vm: WalletViewModel) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(caps(c.display), style = FxType.label, modifier = Modifier.weight(1f))
-                    TextButton({ vm.lock() }) { Text(stringResource(R.string.action_lock), color = Fx.textDim) }
+                    IconButton({ vm.lock() }) { Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.action_lock), tint = Fx.textDim) }
                 }
                 Column {
                     FlowRow {
