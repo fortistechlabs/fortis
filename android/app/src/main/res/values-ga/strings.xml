@@ -216,7 +216,7 @@
     <string name="wallet_refresh_failed">níorbh fhéidir athnuachan · déanfar iarracht arís</string>
     <string name="wallet_own_server_unreachable">ní féidir teacht ar do fhreastalaí (%1$s) · déanfar iarracht arís</string>
     <string name="settings_own_server">Do fhreastalaí</string>
-    <string name="own_server_note">Léigh gach slabhra ó do fhreastalaí Esplora / mempool féin in ionad fhreastalaithe fortis. Úsáideann malartuithe fortis i gcónaí.</string>
+    <string name="own_server_note">Léigh gach slabhra ó do fhreastalaí Esplora / mempool féin in ionad fhreastalaithe fortis.</string>
     <string name="own_server_fortis">Freastalaithe Fortis</string>
     <string name="own_server_yours">Do fhreastalaí (%1$s)</string>
     <string name="own_server_yours_unset">Do fhreastalaí</string>

@@ -279,7 +279,7 @@
     <string name="own_server_err_wrong_chain">Ce serveur est sur l’autre chaîne.</string>
     <string name="own_server_fortis">Serveurs Fortis</string>
     <string name="own_server_hint">URL Esplora / mempool, p. ex. node.example/api</string>
-    <string name="own_server_note">Lisez chaque chaîne depuis votre propre serveur Esplora / mempool plutôt que depuis les serveurs Fortis. Les échanges utilisent toujours Fortis.</string>
+    <string name="own_server_note">Lisez chaque chaîne depuis votre propre serveur Esplora / mempool plutôt que depuis les serveurs Fortis.</string>
     <string name="own_server_testing">Test en cours…</string>
     <string name="own_server_test_save">Tester &amp; enregistrer</string>
     <string name="own_server_yours">Votre serveur (%1$s)</string>

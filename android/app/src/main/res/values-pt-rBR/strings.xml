@@ -279,7 +279,7 @@
     <string name="own_server_err_wrong_chain">Este servidor está na outra cadeia.</string>
     <string name="own_server_fortis">Servidores Fortis</string>
     <string name="own_server_hint">URL do Esplora / mempool, ex.: node.example/api</string>
-    <string name="own_server_note">Leia cada cadeia do seu próprio servidor Esplora / mempool em vez dos servidores Fortis. As trocas continuam usando a Fortis.</string>
+    <string name="own_server_note">Leia cada cadeia do seu próprio servidor Esplora / mempool em vez dos servidores Fortis.</string>
     <string name="own_server_testing">Testando…</string>
     <string name="own_server_test_save">Testar &amp; salvar</string>
     <string name="own_server_yours">Seu servidor (%1$s)</string>

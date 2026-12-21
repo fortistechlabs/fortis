@@ -278,7 +278,7 @@
     <string name="own_server_err_wrong_chain">此服务器位于另一条链上。</string>
     <string name="own_server_fortis">Fortis 服务器</string>
     <string name="own_server_hint">Esplora / mempool 网址，例如 node.example/api</string>
-    <string name="own_server_note">从你自己的 Esplora / mempool 服务器读取各条链，而不是使用 Fortis 服务器。兑换仍使用 Fortis。</string>
+    <string name="own_server_note">从你自己的 Esplora / mempool 服务器读取各条链，而不是使用 Fortis 服务器。</string>
     <string name="own_server_testing">正在测试…</string>
     <string name="own_server_test_save">测试并保存</string>
     <string name="own_server_yours">你的服务器（%1$s）</string>
