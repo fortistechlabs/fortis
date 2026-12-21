@@ -170,7 +170,7 @@ fun LightningWalletTab(vm: WalletViewModel) {
     // Push notifications wake the user for payments held while the phone is off: ask once.
     val pushCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        (pushCtx as? android.app.Activity)?.let { com.fortis.wallet.swap.SwapNotifications.requestNotificationPermission(it) }
+        (pushCtx as? android.app.Activity)?.let { com.fortis.wallet.lightning.LightningPush.requestNotificationPermission(it) }
     }
     // The Fortis account's balance and history (spec §7), while this tab shows.
     LaunchedEffect(c.id, lnReadyNow, vm.sentCount) {

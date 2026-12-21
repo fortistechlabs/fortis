@@ -25,6 +25,16 @@ import kotlin.coroutines.resume
  * whenever the token or the Lightning node changes.
  */
 object LightningPush {
+    private const val REQUEST_NOTIFICATIONS = 0x5A01
+
+    /** Ask for `POST_NOTIFICATIONS` (API 33+) unless it is already granted; the system stops asking after two refusals. */
+    fun requestNotificationPermission(activity: android.app.Activity) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return
+        androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+    }
+
     /** Must match the `channel_id` fortis-lsp sends (push.rs). */
     const val CHANNEL = "lightning"
     private const val PREFS = "lightning_push"

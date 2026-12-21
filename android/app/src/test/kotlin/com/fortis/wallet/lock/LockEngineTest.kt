@@ -2,7 +2,6 @@ package com.fortis.wallet.lock
 
 import com.fortis.wallet.data.ChainWatch
 import com.fortis.wallet.data.TxOutInfo
-import com.fortis.wallet.swap.MemoryBlob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -79,7 +79,7 @@ internal fun TransferToLightningTab(vm: WalletViewModel) {
             }
             // The coins chosen decide the amount, so they come first.
             CoinChooser(vm)
-            SwapAmount(
+            AmountSlider(
                 amount, { amount = it }, chain, maxSat, hint = R.string.transfer_help_slider, inSat = inSat, onUnit = { inSat = it },
                 locked = vm.coinsLocked, onMax = vm::clearCoinControl,
             )
@@ -185,7 +185,7 @@ internal fun TransferToOnchainTab(vm: WalletViewModel) {
             // before anything is paid.
             val sliderMax = maxSat
             if (sliderMax > 0L) {
-                SwapAmount(amount, { amount = it }, chain, sliderMax, hint = R.string.transfer_help_slider_part, inSat = inSat, onUnit = { inSat = it })
+                AmountSlider(amount, { amount = it }, chain, sliderMax, hint = R.string.transfer_help_slider_part, inSat = inSat, onUnit = { inSat = it })
                 val fromAccount = amountSat > channelSat
                 val q = vm.quoteMoveToOnchain(amountSat)
                 if (amountSat > sliderMax) ValidationText(stringResource(R.string.transfer_more_than_balance))

@@ -1,6 +1,5 @@
 package com.fortis.wallet.lock
 
-import com.fortis.wallet.swap.MemoryBlob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

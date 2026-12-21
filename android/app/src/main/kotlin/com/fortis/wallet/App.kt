@@ -93,7 +93,6 @@ fun FortisApp(vm: WalletViewModel = viewModel()) {
                 onDismissRequest = { askExit = false },
                 containerColor = Fx.panel,
                 title = { Text(stringResource(R.string.exit_title), color = Fx.text) },
-                text = { Text(stringResource(R.string.exit_body), color = Fx.textDim) },
                 confirmButton = {
                     TextButton({ askExit = false; activity?.finish() }) { Text(stringResource(R.string.action_exit), color = Fx.signal) }
                 },

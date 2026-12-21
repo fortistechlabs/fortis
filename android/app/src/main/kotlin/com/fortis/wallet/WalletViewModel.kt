@@ -16,17 +16,8 @@ import com.fortis.wallet.lightning.LnState
 import com.fortis.wallet.lightning.canAddLightningWallet
 import com.fortis.wallet.lightning.lightningWalletOf
 import com.fortis.wallet.lightning.offerOrNull
-import com.fortis.wallet.swap.SwapService
-import com.fortis.wallet.swap.indexUsed
-import com.fortis.wallet.swap.withFreshIndex
-import com.fortis.wallet.swap.recoveredRecord
-import com.fortis.wallet.swap.recoveryWallets
-import com.fortis.wallet.swap.scanTags
 import com.fortis.wallet.ui.fmtCoin
 import com.fortis.wallet.ui.pendingLinkRoute
-import com.fortis.wallet.ui.screens.amountError
-import com.fortis.wallet.ui.screens.amountLimit
-import com.fortis.wallet.ui.screens.btcLeg
 import com.fortis.wallet.wallet.LightningSeedShared
 import com.fortis.wallet.wallet.OtherLightningSeed
 import com.fortis.wallet.wallet.LightningWalletExists
@@ -55,7 +46,7 @@ import java.util.concurrent.TimeUnit
 enum class Phase { Loading, AppLock, Onboard, Gen, Create, Restore, Watch, HwConnect, Shell, RevealSeed }
 
 /** The three top-level destinations inside [Phase.Shell]'s nav bar. */
-enum class NavTab { Home, Wallet, Swaps, Settings }
+enum class NavTab { Home, Wallet, Settings }
 
 /** How many wallets one install can hold. */
 const val MAX_WALLETS = 10
@@ -127,44 +118,8 @@ data class LnPlanPreview(
 /** The result of setting up the app lock, produced by the UI for the first wallet. */
 data class LockSetup(val mode: String, val secret: String, val appWrapped: String?)
 
-/** The swap screens shown over the Shell (Home → Swap). */
 /** A lock's backup: the whole text to keep, and just its output descriptor (to paste into other software). */
 data class TimelockBackup(val text: String, val descriptor: String)
-
-sealed interface SwapRoute {
-    data object List : SwapRoute
-    data object New : SwapRoute
-    data object Take : SwapRoute
-    /** Taking all or part of a listed offer. */
-    data class TakeListed(val entry: com.fortis.wallet.data.BookEntry) : SwapRoute
-    data class Detail(val id: String) : SwapRoute
-}
-
-/** A taken share code's terms, shown before Accept. [reference] is this phone's
- *  own xbt.live reference (`null` if unknown); [problem] why the terms fail our own check. */
-data class TakePreview(
-    val taken: Taken,
-    val termsJson: String,
-    val role: String,
-    val reference: XbtLive.Reference?,
-    val problem: String?,
-) {
-    private val terms get() = org.json.JSONObject(termsJson)
-
-    /** The initiator sends XBT; the participant sends BTC. */
-    val sendChain: String get() = if (role == "initiator") "xbt" else "btc"
-    val sendSat: Long get() = terms.getLong(if (sendChain == "xbt") "xbt_sat" else "btc_sat")
-    val receiveSat: Long get() = terms.getLong(if (sendChain == "xbt") "btc_sat" else "xbt_sat")
-    val priceSatPerXbt: Long get() = terms.getLong("price_sat_per_xbt")
-    val acceptBy: Long get() = terms.getLong("accept_by")
-}
-
-/** A new swap's keys: its index on [seed] (the master fingerprint), the
- *  recovery tag the edge files it under, and the two wrapped secrets. */
-private data class SwapKeys(
-    val index: Int, val seed: String, val recoveryTag: String,
-    val wrappedXbt: String, val wrappedBtc: String,
-)
 
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -370,11 +325,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (toOverview && !raw.serverDegraded) setWalletBalance(id, b)
     }
 
-    /** The process's one swap engine and store live here (a service locator). */
+    /** The Application: its stores and shared clients. */
     private val fortis = app as FortisApplication
-
-    /** This ViewModel's funder, handed to the Application-level engine while it lives. */
-    private val funder = swapFunder(fortis.swapStore)
 
     private suspend fun ensureWalletToken(walletId: String): String {
         val w = wallets.firstOrNull { it.id == walletId } ?: store.walletConfig(walletId)
@@ -390,7 +342,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The edge token a Lightning wallet's calls carry: its own wallet's (else the install's). */
     private suspend fun lnToken(walletChain: String): String {
         val id = lightningWalletOf(wallets, walletChain)?.id
-        return if (id != null) ensureWalletToken(id) else fortis.swapStore.edgeToken(http, HOSTED_EDGE)
+        return if (id != null) ensureWalletToken(id) else fortis.edgeToken(http)
     }
 
     /** One session per Lightning wallet chain. Each only ever uses its own chain's wallets: the
@@ -1160,7 +1112,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         lnSessions.all.forEach { it.errorReporter = { where, t -> reportError(where, t) } }
-        fortis.unlockedFunder = funder
         viewModelScope.launch {
             val s = store.load()
             ownServers = listOf("btc", "xbt").associateWith { store.ownServerPrefs(it) }
@@ -1303,8 +1254,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      *  overviews. Absent = not yet known. */
     private var overview by mutableStateOf(OverviewBalances())
     val walletBalances: Map<String, Long> get() = overview.confirmed
-    /** What can be spent: coins in a block, not your own pending change. */
-    val swapBalances: Map<String, Long> get() = overview.settled
     val walletPending: Map<String, Long> get() = overview.pending
     private val overviewBackends = java.util.concurrent.ConcurrentHashMap<String, Backend>()
     private val balanceLock = Any()
@@ -1355,7 +1304,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The hosted edge (or the chain's own server) as an Esplora backend for any
-     *  wallet (not just the one in view), shared by the balance scan and the swap funder. */
+     *  wallet (not just the one in view), shared by the balance scan. */
     private fun overviewBackend(w: WalletConfig, s: WalletSession): Backend {
         val id = w.id
         return overviewBackends.getOrPut(id) {
@@ -1380,54 +1329,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 fresh
             }
         }
-    }
-
-    /**
-     * Funds a swap's HTLC from its from-wallet, over the ordinary send path:
-     * `plan_payment` to the HTLC address plus the commission (0.5%, at least 400 sat)
-     * (`ServiceFee`, to the `/pricing` address — which the engine already checked
-     * is the terms' fee address), then `sign_funding_tx`, then broadcast. The
-     * txid (computed from the signed hex) and the signed hex are saved as
-     * `pendingFundingTxid` / `pendingFundingHex` before the broadcast, so a
-     * process death or lost answer in between can't fund twice: the engine
-     * re-sends that same tx. `null` while the app is locked (the engine then
-     * notifies NEED_FUNDING).
-     */
-    fun swapFunder(swaps: SwapStore): com.fortis.wallet.swap.Funder = com.fortis.wallet.swap.Funder { r, htlc ->
-        if (appSecret == null) return@Funder null
-        val w = wallets.firstOrNull { it.id == r.fromWalletId } ?: error("the swap's wallet was removed")
-        require(w.chain == r.sendChain) { "the swap's wallet is on the wrong chain" }
-        require(!w.watchOnly) { "a watch-only wallet can't fund a swap" }
-        val s = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: return@Funder null
-        val b = overviewBackend(w, s)
-        // From the edge itself: the wallet's own server (if set) has no pricing.
-        val pricing = fetchPricing(http, "$HOSTED_EDGE/pricing") ?: error("the edge advertises no commission address")
-        val terms = org.json.JSONObject(r.termsJson ?: error("no terms yet"))
-        require(pricing.address == terms.getString("fee_address")) { "the commission address changed" }
-        val fee = uniffi.wallet_ffi.ServiceFee(pricing.address, 50u, com.fortis.wallet.ui.screens.SWAP_FEE_FLOOR_SAT.toULong(), 0uL)
-        // Capped like every swap spend: a hostile edge's estimate can't make funding a gift to miners.
-        val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb())
-        val spent = spentLocally(w.id)
-        // The coins the user chose when they started the swap (coin control), else the wallet picks.
-        val utxos = com.fortis.wallet.wallet.coinsForSwapFunding(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }, r.fundingCoins)
-        require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
-        s.setIndices(w.nextReceive, w.nextChange)
-        // On BTC, an OP_RETURN the XBT chain can't mine: the funding can't be replayed there.
-        val plan = s.view.planPayment(
-            utxos, listOf(uniffi.wallet_ffi.PayTo(htlc.address, htlc.amountSat)), feerate, 1u,
-            com.fortis.wallet.swap.swapFundingGuard(w.chain), fee, false,
-        )
-        val signed = s.sign(plan.txHex, plan.selected)
-        val txid = uniffi.wallet_ffi.txidOf(signed)
-        // Saved before the broadcast: the engine re-sends this exact tx until it is
-        // seen (or definitively rejected) and never plans a second funding meanwhile.
-        val rec = swaps.get(r.id) ?: error("the swap record is gone")
-        swaps.put(rec.copy(pendingFundingTxid = txid, pendingFundingHex = signed))
-        b.broadcast(signed)
-        runCatching { noteLocalSend(localSend(w, s, plan, txid, htlc.address)) }
-        val idx = s.view.nextIndices()
-        updateConfig(w.id) { it.copy(nextChange = maxOf(it.nextChange, idx.nextChange.toInt())) }
-        txid
     }
 
     // --- timelocks (the Timelock tab of an on-chain wallet; the flows live in lock/LockEngine) ---
@@ -1550,7 +1451,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun lockEngine(w: WalletConfig, s: WalletSession): com.fortis.wallet.lock.LockEngine = com.fortis.wallet.lock.LockEngine(
-        fortis.lockStore, fortis.swapChain,
+        fortis.lockStore, fortis.chainWatch,
         com.fortis.wallet.lock.FfiLockCrypto(s.wallet ?: error("watch-only"), w.network),
     ) { System.currentTimeMillis() / 1000 }
 
@@ -1666,547 +1567,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // --- swaps (P2P BTC ⇄ XBT; the engine itself lives in FortisApplication) ---
-
-    /** The edge's swap quote; `null` while unknown, or when the edge has swaps off
-     *  (`/swap/quote` → 404). The Home Swap button hides then. */
-    var swapQuote by mutableStateOf<Quote?>(null); private set
-
-    /** Every swap on this phone, newest first (re-read from the store). */
-    var swaps by mutableStateOf<List<SwapRecord>>(emptyList()); private set
-
-    /** Which swap screen is open over the Shell, or `null` for the nav tabs. */
-    var swapRoute by mutableStateOf<SwapRoute?>(null); private set
-
-    /** A create / take / accept is in flight: the screens disable their buttons. */
-    var swapBusy by mutableStateOf(false); private set
-
-    /** A taken share code whose terms are showing, awaiting Accept or Decline. */
-    var takePreview by mutableStateOf<TakePreview?>(null); private set
-
-    /** Wallets that may swap: seed wallets only (no watch-only, no hardware). */
-    /** The wallets that can sign a swap: software on-chain wallets (never the Lightning wallet). */
+    /** The wallets that can sign: software on-chain wallets (never watch-only, hardware or Lightning). */
     val seedWallets: List<WalletConfig> get() = wallets.filter { !it.watchOnly && !it.hardware && it.sealed != null && !it.isLightning }
 
-    /** Show Home's Swap button: the edge quotes swaps (and there is a wallet to
-     *  swap from), or a swap is still running and must stay reachable. */
-    /** The Swaps tab shows whenever the edge offers swaps — even with only
-     *  watch-only / hardware wallets, where the page explains what's needed —
-     *  or while a swap is running. */
-    /** The Swaps tab is retired. Running swaps stay reachable from Home and the wallet card. */
-    val showSwap: Boolean get() = false
-    /** Swaps are on offer, but no wallet here can sign one. */
-    val swapNeedsPhrase: Boolean get() = swapQuote != null && seedWallets.isEmpty()
-
-    fun openSwaps() { error = null; pushPlace(); swapRoute = SwapRoute.List; refreshSwaps(); refreshQuote() }
-    fun openNewSwap() { error = null; pushPlace(); swapRoute = SwapRoute.New; refreshQuote() }
-    fun openTakeCode() { error = null; takePreview = null; pushPlace(); swapRoute = SwapRoute.Take }
-    fun openTakeListed(entry: com.fortis.wallet.data.BookEntry) {
-        error = null
-        pushPlace()
-        swapRoute = SwapRoute.TakeListed(entry)
-        seedWallets.forEach { loadSwapFeeReserve(it.id) }
-    }
-
-    /** The open public offers (Swaps page); `null` until the first load. */
-    var book by mutableStateOf<com.fortis.wallet.data.Book?>(null); private set
-
-    fun refreshBook() = viewModelScope.launch { } // retired with new swaps
-
-    /** The take being attempted, kept for its retries: (offer id | amount) →
-     *  client id and keys, so a retry after a lost reply takes once, and under
-     *  the recovery tag the edge already holds for it. */
-    private var listedTake: Triple<String, String, SwapKeys>? = null
-
-    /** The keys drawn for the share code being taken (its tag is on the edge). */
-    private var takeCodeKeys: SwapKeys? = null
-
-    /**
-     * Take [amountSat] (on [fromId]'s chain) of listed [entry] at its own price,
-     * then check the match's terms ourselves (a problem declines it at once) and
-     * start the swap from [fromId] into [toId].
-     */
-    fun takeListed(entry: com.fortis.wallet.data.BookEntry, fromId: String, toId: String, amountSat: Long) = swapWrap {
-        val from = seedWallet(fromId)
-        val to = seedWallet(toId)
-        val send = com.fortis.wallet.ui.screens.takerSendChain(entry)
-        if (from.chain != send) throw Exception(str(R.string.swap_error_wrong_chain, send.uppercase()))
-        if (from.chain == to.chain) throw Exception(str(R.string.swap_error_same_chain))
-        requireSwapCoins(amountSat)
-        val key = "${entry.id}|$amountSat"
-        val t = try {
-            withFreshIndex(onUsed = { catchUpSwapIndex(from.id) }) {
-                val (_, clientId, keys) = listedTake?.takeIf { it.first == key }
-                    ?: Triple(key, newClientId(), drawKeys(from.id)).also { listedTake = it }
-                try {
-                    fortis.swapApi.takeOffer(entry.id, amountSat, entry.priceSatPerXbt, clientId, keys.recoveryTag)
-                } catch (e: SwapHttpException) {
-                    // Refused: nothing was taken, so the next try starts afresh. Its
-                    // index goes back unless the edge holds it (used before).
-                    if (e.code in 400..499) {
-                        listedTake = null
-                        if (!indexUsed(e)) fortis.swapStore.releaseSwapIndex(keys.seed, keys.index)
-                    }
-                    throw e
-                }
-            }
-        } catch (e: Exception) {
-            val plain = com.fortis.wallet.ui.screens.takeError(e) ?: throw e
-            if (plain == R.string.swap_take_gone || plain == R.string.swap_take_price_changed) {
-                listedTake = null
-                refreshBook()
-            }
-            throw Exception(str(plain))
-        }
-        val keys = listedTake!!.third
-        listedTake = null
-        val p = preview(t, entry.priceSatPerXbt)
-        if (p.problem != null) {
-            takePreview = p
-            declineTaken()
-            throw Exception(p.problem)
-        }
-        startTaken(p, from, to, keys)
-    }
-    fun openSwap(id: String) { error = null; pushPlace(); swapRoute = SwapRoute.Detail(id) }
-
-    /** Back from a swap screen: to the list, and from the list to the tabs. A
-     *  taken code left without accepting is declined so the match ends at once. */
-    fun swapBack() {
-        if (back()) return
-        error = null
-        if (swapRoute == SwapRoute.Take && takePreview != null) declineTaken()
-        swapRoute = when (swapRoute) {
-            null, SwapRoute.List -> null
-            else -> SwapRoute.List
-        }
-        // Back from the Swaps tab's own list leaves the tab for Home.
-        if (swapRoute == null && nav == NavTab.Swaps) nav = NavTab.Home
-    }
-
-    /** Network-fee reserve (sat) for funding a swap from each wallet, for the
-     *  New swap screen's "up to 100%" slider. Absent until [loadSwapFeeReserve]. */
-    var swapFeeReserves by mutableStateOf<Map<String, Long>>(emptyMap()); private set
-
-    /** Look up [walletId]'s confirmed coins and today's fee rate, and record what
-     *  funding a swap from it would cost in network fees. Failures leave it unknown. */
-    fun loadSwapFeeReserve(walletId: String) = viewModelScope.launch(Dispatchers.Default) {
-        runCatching {
-            val w = wallets.firstOrNull { it.id == walletId } ?: return@runCatching
-            val s = ensureSession(w.id, quiet = true) ?: return@runCatching
-            val b = overviewBackend(w, s)
-            val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb()).toLong()
-            val reserve = com.fortis.wallet.ui.screens.swapFeeReserve(b.utxos(1u).size, feerate, w.chain)
-            synchronized(balanceLock) { swapFeeReserves = swapFeeReserves + (walletId to reserve) }
-        }
-    }
-
-    /** This phone's own xbt.live reading, shown as the reference on the new-swap screen (`null` when unavailable). */
-    var swapReference by mutableStateOf<XbtLive.Reference?>(null); private set
-
-    /** New swaps are retired: no quote is ever fetched, so nothing can start one. Swaps already in
-     *  flight still run, refund and show in the list. */
-    fun refreshQuote() = viewModelScope.launch {
-        swapQuote = null
-        swapReference = null
-    }
-
-    fun refreshSwaps() = viewModelScope.launch {
-        runCatching { fortis.swapStore.all() }.getOrNull()?.let { all ->
-            swaps = all.sortedByDescending { it.createdAt }
-        }
-    }
-
-    private fun nowSecs() = System.currentTimeMillis() / 1000
-
-    private fun seedWallet(id: String): WalletConfig =
-        seedWallets.firstOrNull { it.id == id } ?: throw Exception(str(R.string.swap_error_seed_only))
-
-    /**
-     * The swap's two signing secrets (XBT and BTC, both from the from-wallet's
-     * seed at [index]), wrapped by [SwapKeystore]; the plain copies are zeroed.
-     * Needs the app unlocked.
-     */
-    private suspend fun wrappedSwapSecrets(from: WalletSession, index: Int): Pair<String, String> =
-        withContext(Dispatchers.Default) {
-            val w = from.wallet ?: error(str(R.string.swap_error_seed_only))
-            fun wrapped(chain: String): String {
-                val secret = w.swapSecret(chain, 0u, index.toUInt())
-                return try { SwapKeystore.wrap(secret) } finally { secret.fill(0) }
-            }
-            wrapped("xbt") to wrapped("btc")
-        }
-
-    /**
-     * A new swap's keys from seed wallet [walletId]'s seed, while unlocked: the
-     * seed's next swap index (its counter, so a restore can find the swap again),
-     * the index's recovery tag, and the wrapped secrets.
-     */
-    private suspend fun drawKeys(walletId: String): SwapKeys {
-        if (appSecret == null) throw Exception(str(R.string.swap_error_locked))
-        val fs = withContext(Dispatchers.Default) { ensureSession(walletId, quiet = true) }
-            ?: throw Exception(str(R.string.error_open_wallet))
-        val w = fs.wallet ?: throw Exception(str(R.string.swap_error_seed_only))
-        val seed = fs.fingerprint ?: w.masterFingerprint()
-        val index = fortis.swapStore.nextSwapIndex(seed)
-        val tag = withContext(Dispatchers.Default) { w.swapRecoveryTag(0u, index.toUInt()) }
-        val (xbt, btc) = wrappedSwapSecrets(fs, index)
-        return SwapKeys(index, seed, tag, xbt, btc)
-    }
-
-    /**
-     * A new swap's redeem address (the to-wallet's next receive, which is then
-     * advanced since the redeem always pays it) and refund address (the
-     * from-wallet's next receive — only paid if the swap fails, so it isn't
-     * advanced), while unlocked.
-     */
-    private suspend fun swapAddresses(from: WalletConfig, to: WalletConfig): Pair<String, String> {
-        if (appSecret == null) throw Exception(str(R.string.swap_error_locked))
-        if (from.chain == to.chain) throw Exception(str(R.string.swap_error_same_chain))
-        val (fs, ts) = withContext(Dispatchers.Default) {
-            ensureSession(from.id, quiet = true) to ensureSession(to.id, quiet = true)
-        }
-        if (fs == null || ts == null) throw Exception(str(R.string.error_open_wallet))
-        return ts.receiveAddress(to.nextReceive).address to fs.receiveAddress(from.nextReceive).address
-    }
-
-    /** A new swap's preimage nonce: 16 random bytes, hex (only the initiator's is used). */
-    private fun newPreimageNonce(): String =
-        ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-
-    /**
-     * The edge says a drawn index was used before: this phone's counter for
-     * [walletId]'s seed is behind (a restore whose search didn't run, another
-     * phone on the seed). Move it past every index the edge knows, looking
-     * only — nothing is re-keyed.
-     */
-    private suspend fun catchUpSwapIndex(walletId: String) {
-        val fs = withContext(Dispatchers.Default) { ensureSession(walletId, quiet = true) } ?: return
-        val w = fs.wallet ?: return
-        val seed = fs.fingerprint ?: w.masterFingerprint()
-        val (_, highest) = scanTags({ i -> w.swapRecoveryTag(0u, i.toUInt()) }, { fortis.swapApi.recover(it, claim = false) })
-        if (highest >= 0) fortis.swapStore.bumpSwapIndex(seed, highest)
-    }
-
-    /** Persist first, then start the service (so its first pass sees the swap). */
-    private suspend fun startSwap(rec: SwapRecord) {
-        fortis.swapStore.put(rec)
-        updateConfig(rec.toWalletId) { it.copy(nextReceive = it.nextReceive + 1) }
-        showSwap(rec.id)
-    }
-
-    /** Coin control for a swap: the coins ticked must be enough for [amountSat]; nothing ticked is refused. */
-    private fun requireSwapCoins(amountSat: Long) {
-        val chosen = coinChoice ?: return
-        if (chosen.isEmpty()) throw Exception(str(R.string.coin_choose_some))
-        if ((coinChoiceSat ?: 0L) < amountSat) throw Exception(str(R.string.coin_choose_more))
-    }
-
-    /**
-     * Post an offer to swap [amountSat] (on the from-wallet's chain) for the other
-     * chain: on the public book (**Find a match**), or [private] with a share code
-     * (**Swap with a person**).
-     *
-     * A provisional record (keys, addresses, the request and a random client id)
-     * is saved **before** the POST, so no offer can exist that no record follows:
-     * the engine re-posts with the same client id after a lost response or a
-     * crash, and the edge hands back the same offer. The POST then promotes it.
-     */
-    fun createOffer(fromId: String, toId: String, amountSat: Long, priceSatPerXbt: Long, private: Boolean) = swapWrap {
-        val from = seedWallet(fromId)
-        val to = seedWallet(toId)
-        val q = swapQuote ?: throw Exception(str(R.string.swap_unavailable))
-        // a doomed offer must not leave a provisional record behind
-        if (priceSatPerXbt <= 0) throw Exception(str(R.string.swap_error_price))
-        requireSwapCoins(amountSat)
-        amountError(btcLeg(amountSat, from.chain, priceSatPerXbt), q.minBtcSat, q.maxBtcSat)?.let {
-            throw Exception(str(it, fmtCoin(amountLimit(it, q.minBtcSat, q.maxBtcSat))))
-        }
-        val (redeem, refund) = swapAddresses(from, to)
-        updateConfig(to.id) { it.copy(nextReceive = it.nextReceive + 1) }
-        val posted = withFreshIndex(onUsed = { catchUpSwapIndex(from.id) }) {
-            val keys = drawKeys(from.id)
-            val clientId = newClientId()
-            val provisional = SwapRecord(
-                id = clientId, clientId = clientId, step = Step.PROVISIONAL, privateOffer = private,
-                fromWalletId = from.id, toWalletId = to.id, sendChain = from.chain,
-                amountSat = amountSat, limitPrice = priceSatPerXbt, ownerSecret = "",
-                swapIndex = keys.index, wrappedXbt = keys.wrappedXbt, wrappedBtc = keys.wrappedBtc,
-                redeemAddress = redeem, refundAddress = refund, createdAt = nowSecs(),
-                seed = keys.seed, recoveryTag = keys.recoveryTag, preimageNonce = newPreimageNonce(),
-                fundingCoins = coinChoice?.toList(),
-            )
-            fortis.swapStore.put(provisional)
-            try {
-                fortis.swapEngine.postOffer(clientId)
-            } catch (e: SwapHttpException) {
-                if (e.code != 400 && e.code != 429 && !indexUsed(e)) {
-                    // no answer we can trust: the engine re-posts (and adopts) in the background
-                    showSwap(clientId)
-                } else {
-                    // refused: the edge made no offer, so there is nothing to follow
-                    // (a used index is tried again on the next one; any other
-                    // refusal gives the index back)
-                    fortis.swapStore.remove(clientId)
-                    if (!indexUsed(e)) fortis.swapStore.releaseSwapIndex(keys.seed, keys.index)
-                    refreshSwaps()
-                }
-                throw e
-            } catch (e: Exception) {
-                showSwap(clientId)
-                throw e
-            }
-        }
-        showSwap(posted.id)
-    }
-
-    /** A swap search is running (Settings → Find my swaps). */
-    var recovering by mutableStateOf(false); private set
-
-    /** What the last swap search found, shown under its button. */
-    var recoverNote by mutableStateOf<String?>(null); private set
-
-    /**
-     * Find this phone's seeds' swaps that still have coins locked — after a
-     * restore, the records are gone but the edge knows each swap by its
-     * recovery tag — and rebuild them, so the engine refunds or completes them.
-     * [quiet] (after a restore): note only what was found, never a failure.
-     */
-    fun recoverSwaps(quiet: Boolean = false) = viewModelScope.launch {
-        if (recovering) return@launch
-        recovering = true
-        // a fresh result each time, so a search visibly ran
-        if (!quiet) recoverNote = null
-        try {
-            val note = try {
-                findSwaps()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (quiet) null else str(R.string.swap_recover_failed, e.message ?: e.toString())
-                // (quiet: the note says to search again from here)
-            }
-            if (!quiet || note != str(R.string.swap_recover_none)) recoverNote = note ?: str(R.string.swap_recover_retry)
-        } finally {
-            recovering = false
-        }
-    }
-
-    /**
-     * [recoverSwaps]' work, per seed: look up its tags (changing nothing),
-     * move its counter past them, and pick the swaps to take over — our own
-     * leg funded, not settled, and not one this phone already runs (taking
-     * that over would re-key it under the running swap). Only those are then
-     * claimed (the edge hands out new owner secrets) and rebuilt.
-     */
-    private suspend fun findSwaps(): String {
-        if (appSecret == null) throw Exception(str(R.string.swap_error_locked))
-        val bySeed = withContext(Dispatchers.Default) {
-            seedWallets.mapNotNull { w ->
-                val s = ensureSession(w.id, quiet = true) ?: return@mapNotNull null
-                val seed = s.fingerprint ?: s.wallet?.masterFingerprint() ?: return@mapNotNull null
-                seed to w
-            }.groupBy({ it.first }, { it.second })
-        }
-        var found = 0
-        var needWallets = 0
-        for ((seed, ws) in bySeed) {
-            val fs = withContext(Dispatchers.Default) { ensureSession(ws.first().id, quiet = true) } ?: continue
-            val w = fs.wallet ?: continue
-            val (entries, highest) = scanTags(
-                { i -> w.swapRecoveryTag(0u, i.toUInt()) },
-                { tags -> fortis.swapApi.recover(tags, claim = false) },
-            )
-            if (highest >= 0) fortis.swapStore.bumpSwapIndex(seed, highest)
-            if (BuildConfig.DEBUG) runCatching {
-                android.util.Log.i("SwapRecovery", "seed ${seed.take(4)}…: ${entries.size} tags known (highest $highest), ${entries.count { it.second.match != null }} matched")
-            }
-            val have = fortis.swapStore.all()
-            val wanted = mutableMapOf<String, Triple<Int, WalletConfig, WalletConfig>>()
-            for ((index, r) in entries) {
-                val m = r.match ?: continue
-                if (r.offerId == null) continue
-                if (have.any { it.id == r.offerId || it.matchId == m.id || it.recoveryTag == r.tag }) continue
-                val initiator = m.role == "initiator"
-                val own = (if (initiator) m.xbtFunding else m.btcFunding) ?: continue // nothing of ours locked
-                // The initiator's XBT already spent: refunded or redeemed, so settled. The
-                // participant's BTC spent may be the initiator's redeem, which our XBT
-                // redeem still needs: always taken over, the engine tells which.
-                if (initiator && fortis.swapCheck.unspent("xbt", own.txid, own.vout) == null) continue
-                val (from, to) = recoveryWallets(if (initiator) "xbt" else "btc", ws, seedWallets) ?: run { needWallets++; continue }
-                if (BuildConfig.DEBUG) runCatching { android.util.Log.i("SwapRecovery", "taking over ${r.offerId?.take(8)}: ${m.role}, ${from.chain} → ${to.chain}") }
-                wanted[r.tag] = Triple(index, from, to)
-            }
-            for (batch in wanted.keys.chunked(100)) {
-                for (r in fortis.swapApi.recover(batch, claim = true)) {
-                    val (index, from, to) = wanted[r.tag] ?: continue
-                    if (r.ownerSecret == null) continue
-                    val (redeem, refund) = swapAddresses(from, to)
-                    val (xbt, btc) = wrappedSwapSecrets(fs, index)
-                    val rec = recoveredRecord(index, r, seed, from, to, xbt, btc, redeem, refund, nowSecs()) ?: continue
-                    fortis.swapStore.put(rec)
-                    updateConfig(to.id) { it.copy(nextReceive = it.nextReceive + 1) }
-                    found++
-                }
-            }
-        }
-        if (found > 0) {
-            SwapService.start(getApplication())
-            swaps = fortis.swapStore.all().sortedByDescending { it.createdAt }
-        }
-        return listOfNotNull(
-            plural(R.plurals.swap_recovered, found).takeIf { found > 0 },
-            plural(R.plurals.swap_recover_need_wallets, needWallets).takeIf { needWallets > 0 },
-        ).joinToString("\n").ifEmpty { str(R.string.swap_recover_none) }
-    }
-
-    /** Start the service (it drives the saved record) and open the swap — in
-     *  place of the New / Take screen it came from, so Back skips that form. */
-    private suspend fun showSwap(id: String) {
-        SwapService.start(getApplication())
-        swaps = fortis.swapStore.all().sortedByDescending { it.createdAt }
-        swapRoute = SwapRoute.Detail(id)
-    }
-
-    /** A fresh offer idempotency key: 16 random bytes, hex. */
-    private fun newClientId(): String =
-        ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-
-    /**
-     * Take a share code: the edge matches us at once (we are the code's opposite
-     * direction). The terms are checked (everything but the price, which is the
-     * code's own) and shown before the user accepts; nothing is saved until then.
-     */
-    fun takeCode(code: String) = swapWrap {
-        val clean = code.trim().uppercase().filter { it.isLetterOrDigit() }
-        if (clean.isEmpty()) throw Exception(str(R.string.swap_error_enter_code))
-        takePreview = null
-        takeCodeKeys = null
-        // The wallets are picked after the terms show, so the keys come from the
-        // open seed wallet's seed (or the first one's): any of the user's seeds
-        // holds them, and that seed's restore finds the swap by its tag.
-        val keyWallet = seedWallets.firstOrNull { it.id == selectedId } ?: seedWallets.firstOrNull()
-            ?: throw Exception(str(R.string.swap_error_seed_only))
-        val t = withFreshIndex(onUsed = { catchUpSwapIndex(keyWallet.id) }) {
-            val keys = drawKeys(keyWallet.id)
-            try {
-                fortis.swapApi.take(clean, keys.recoveryTag).also { takeCodeKeys = keys }
-            } catch (e: SwapHttpException) {
-                // refused (a mistyped code…): nothing taken, the index goes back
-                if (e.code in 400..499 && !indexUsed(e)) fortis.swapStore.releaseSwapIndex(keys.seed, keys.index)
-                throw e
-            }
-        }
-        takePreview = preview(t, limitPrice = null)
-    }
-
-    /** The match [t] made, with its terms checked by us: against [limitPrice]
-     *  (the price we were shown), or — for a share code, whose maker sets the
-     *  price — everything but the price. A failed read cancels our offer. */
-    private suspend fun preview(t: Taken, limitPrice: Long?): TakePreview {
-        val info = try {
-            fortis.swapApi.match(t.matchId, t.ownerSecret)
-        } catch (e: Exception) {
-            runCatching { fortis.swapApi.cancelOffer(t.offerId, t.ownerSecret) }
-            throw e
-        }
-        val termsJson = info.terms.toString()
-        val limit = limitPrice ?: info.terms.getLong("price_sat_per_xbt")
-        val problem = runCatching {
-            uniffi.wallet_ffi.validateSwapTerms(termsJson, limit.toULong(), info.role, nowSecs().toUInt(), com.fortis.wallet.swap.SWAP_NETWORK)
-        }.exceptionOrNull()?.let { it.message ?: it.toString() }
-        val reference = runCatching { fortis.swapReference() }.getOrNull()
-        return TakePreview(t, termsJson, info.role, reference, problem)
-    }
-
-    /** Accept the shown terms: build and save the swap record, then start it. */
-    fun acceptTaken(fromId: String, toId: String) = swapWrap {
-        val p = takePreview ?: return@swapWrap
-        val keys = takeCodeKeys ?: return@swapWrap
-        startTaken(p, seedWallet(fromId), seedWallet(toId), keys)
-    }
-
-    /** Build and save the swap record for taken match [p] (taken under [keys]' tag), then start it. */
-    private suspend fun startTaken(p: TakePreview, from: WalletConfig, to: WalletConfig, keys: SwapKeys) {
-        if (from.chain != p.sendChain) throw Exception(str(R.string.swap_error_wrong_chain, p.sendChain.uppercase()))
-        requireSwapCoins(p.sendSat)
-        val (redeem, refund) = swapAddresses(from, to)
-        val rec = SwapRecord(
-            id = p.taken.offerId, matchId = p.taken.matchId, fromWalletId = from.id, toWalletId = to.id,
-            sendChain = p.sendChain, amountSat = p.sendSat, limitPrice = p.priceSatPerXbt,
-            ownerSecret = p.taken.ownerSecret, swapIndex = keys.index,
-            wrappedXbt = keys.wrappedXbt, wrappedBtc = keys.wrappedBtc,
-            redeemAddress = redeem, refundAddress = refund, createdAt = nowSecs(),
-            seed = keys.seed, recoveryTag = keys.recoveryTag, preimageNonce = newPreimageNonce(),
-            fundingCoins = coinChoice?.toList(),
-        )
-        startSwap(rec)
-        takePreview = null
-        takeCodeKeys = null
-    }
-
-    /** Turn the shown terms down: the match ends now and our taking offer comes off the book. */
-    fun declineTaken() {
-        val p = takePreview ?: return
-        takePreview = null
-        fortis.appScope.launch {
-            runCatching {
-                fortis.swapApi.post(p.taken.matchId, p.taken.ownerSecret, org.json.JSONObject().put("type", "decline"))
-            }
-            runCatching { fortis.swapApi.cancelOffer(p.taken.offerId, p.taken.ownerSecret) }
-        }
-    }
-
-    /**
-     * Take an unmatched offer off the book; the engine then marks the swap
-     * cancelled. A record still provisional (its POST unanswered) keeps the
-     * cancel, and the engine adopts the offer and takes it down.
-     */
-    fun cancelOffer(id: String) = swapWrap {
-        if (fortis.swapEngine.cancelProvisional(id)) {
-            runCatching { fortis.swapEngine.step(id) }
-            refreshSwaps()
-            return@swapWrap
-        }
-        val r = fortis.swapStore.find(id) ?: return@swapWrap
-        if (r.step != Step.WAITING_MATCH) return@swapWrap
-        try {
-            fortis.swapApi.cancelOffer(r.id, r.ownerSecret)
-        } catch (e: SwapHttpException) {
-            if (e.code == 409) throw Exception(str(R.string.swap_error_already_matched))
-            throw e
-        }
-        fortis.swapEngine.step(r.id)
-        refreshSwaps()
-    }
-
-    /**
-     * Confirmations of the counterparty's funding, as the edge announced it, or
-     * `null` if it isn't announced yet (or can't be read now). For the detail
-     * screen's "they funded n/6".
-     */
-    suspend fun theirConfirmations(r: SwapRecord): Long? = runCatching {
-        val m = r.matchId ?: return null
-        val info = fortis.swapApi.match(m, r.ownerSecret)
-        val op = (if (r.recvChain == "btc") info.btcFunding else info.xbtFunding) ?: return null
-        fortis.swapChain.txout(r.recvChain, op.txid, op.vout)?.confirmations
-    }.getOrNull()
-
-    private fun swapWrap(block: suspend () -> Unit) = viewModelScope.launch {
-        if (swapBusy) return@launch
-        swapBusy = true
-        error = null
-        try {
-            runCatching { block() }.onFailure { error = it.message ?: it.toString() }
-        } finally {
-            swapBusy = false
-        }
-    }
-
     override fun onCleared() {
-        // The engine outlives this ViewModel; with no unlocked wallet it gets
-        // `null` from the funder (→ NEED_FUNDING) until the next unlock.
-        if (fortis.unlockedFunder === funder) fortis.unlockedFunder = null
         // The Lightning nodes live in this process, not in the ViewModel: a node left running keeps
         // its wallet claimed, and the next ViewModel's start then fails with "already_running".
         val sessions = lnSessions.all
@@ -2234,15 +1598,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- navigation ---
 
-    /** One place in the Shell: a tab, and the swap screen open over it (if any). */
-    private data class Place(val nav: NavTab, val swapRoute: SwapRoute?)
+    /** One place in the Shell: a tab. */
+    private data class Place(val nav: NavTab)
 
     /** Where Back goes: the places visited before this one, newest last. */
     private val backStack = ArrayDeque<Place>()
 
     /** Remember the place in view before moving somewhere else. */
     private fun pushPlace() {
-        val here = Place(nav, swapRoute)
+        val here = Place(nav)
         if (backStack.lastOrNull() != here) backStack.addLast(here)
         while (backStack.size > MAX_BACK) backStack.removeFirst()
     }
@@ -2256,15 +1620,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      * leaving the app.
      */
     fun back(): Boolean {
-        val prev = backStack.removeLastOrNull() ?: Place(NavTab.Home, null).takeIf {
+        val prev = backStack.removeLastOrNull() ?: Place(NavTab.Home).takeIf {
             // Nothing remembered (e.g. after a restart): Home is where Back ends up.
-            nav != NavTab.Home || swapRoute != null
+            nav != NavTab.Home
         } ?: return false
         error = null
-        if (swapRoute != null && prev.swapRoute != swapRoute) declineTaken()
-        swapRoute = prev.swapRoute
         nav = prev.nav
-        if (nav == NavTab.Swaps || swapRoute == SwapRoute.List) { refreshSwaps(); refreshQuote() }
         if (phase == Phase.Shell) enterTab()
         return true
     }
@@ -2272,11 +1633,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Switch the Shell's top-nav tab. */
     fun go(tab: NavTab) {
         error = null
-        if (nav == tab && swapRoute == null) return
+        if (nav == tab) return
         pushPlace()
-        if (swapRoute != null) { declineTaken(); swapRoute = null }
         nav = tab
-        if (tab == NavTab.Swaps) { refreshSwaps(); refreshQuote() }
         if (phase == Phase.Shell) enterTab()
     }
     fun goHome() = go(NavTab.Home)
@@ -2358,8 +1717,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { store.setSelected(id) }
             resetView()
         }
-        if (nav != NavTab.Wallet || swapRoute != null) pushPlace()
-        if (swapRoute != null) { declineTaken(); swapRoute = null }
+        if (nav != NavTab.Wallet) pushPlace()
         nav = NavTab.Wallet
         resolvePhase()
     }
@@ -2370,7 +1728,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun appUnlockWithSecret(secret: String) = wrap {
         appSecret = secret
         resolvePhase()
-        fortis.onAppUnlocked()
         syncLightning()
     }
 
@@ -2397,7 +1754,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
         appSecret = pw
         resolvePhase()
-        fortis.onAppUnlocked()
         syncLightning()
     }
 
@@ -2420,8 +1776,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         overviewBackends.clear()
         revealingId = null
         lnSides.forEach { it.closeError = null }
-        declineTaken()
-        swapRoute = null
         resetView()
         nav = NavTab.Home
         clearBack()
@@ -2441,7 +1795,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreWallet(name: String, phrase: String, passphrase: String, chain: String, network: String, lock: LockSetup? = null) = wrap {
         val words = phrase.trim().split(Regex("\\s+")).joinToString(" ")
         finishOnboard(name, chain, network, words, passphrase, lock, restoring = true)
-        if (!isLightningChain(chain)) recoverSwaps(quiet = true)
     }
 
     private suspend fun finishOnboard(
@@ -2684,8 +2037,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.save(clone)
         wallets = wallets + clone
-        // the seed may have swaps that needed this chain's wallet to recover
-        if (!c.watchOnly && !c.hardware) recoverSwaps(quiet = true)
     }
 
     /** Remove a wallet from the app. The seed is not destroyed — its recovery
@@ -3914,7 +3265,7 @@ private fun xpubDepth(s: String): Int? {
 data class OverviewBalances(
     val confirmed: Map<String, Long> = emptyMap(),
     val pending: Map<String, Long> = emptyMap(),
-    /** [confirmed] without your own pending change: what swaps can build on. */
+    /** [confirmed] without your own pending change: what a move to Lightning can build on. */
     val settled: Map<String, Long> = emptyMap(),
 ) {
     fun with(id: String, b: Balances): OverviewBalances =

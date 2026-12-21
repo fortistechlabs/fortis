@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.fortis.wallet.data.SwapBlob
+import com.fortis.wallet.data.JsonBlob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 private val Context.lockData by preferencesDataStore("fortis_locks")
 
-private class LockBlob(private val ctx: Context) : SwapBlob {
+private class LockBlob(private val ctx: Context) : JsonBlob {
     private val key = stringPreferencesKey("locks")
     override suspend fun read(): String? = ctx.lockData.data.first()[key]
     override suspend fun update(f: (String?) -> String) {
@@ -45,7 +45,7 @@ private fun lockFromJson(o: JSONObject) = LockRecord(
  * The locks on this phone, as one JSON document: `{"records":[…], "lock_next":{"seed|chain": next index}}`.
  * Lock key indices count up per seed and chain and are never handed out twice.
  */
-class LockStore(private val blob: SwapBlob) {
+class LockStore(private val blob: JsonBlob) {
     constructor(ctx: Context) : this(LockBlob(ctx.applicationContext))
 
     private val mutex = Mutex()

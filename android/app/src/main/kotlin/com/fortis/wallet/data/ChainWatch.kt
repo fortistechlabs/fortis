@@ -11,7 +11,7 @@ import org.json.JSONObject
 /** One unspent output. `confirmations` is 0 while it is in the mempool. */
 data class TxOutInfo(val valueSat: Long, val scriptPubkeyHex: String, val confirmations: Long)
 
-/** What the swap engine reads from (and sends to) the two chains. `chain` is
+/** What the timelock engine reads from (and sends to) the two chains. `chain` is
  *  "btc" or "xbt". */
 interface ChainWatch {
     /** The output if it exists and is unspent (a mempool spend counts as spent). */

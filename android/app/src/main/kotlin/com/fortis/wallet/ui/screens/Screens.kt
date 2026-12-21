@@ -71,7 +71,6 @@ import com.fortis.wallet.MAX_WALLET_NAME
 import com.fortis.wallet.NavTab
 import com.fortis.wallet.PlanPreview
 import com.fortis.wallet.R
-import com.fortis.wallet.SwapRoute
 import com.fortis.wallet.WalletViewModel
 import com.fortis.wallet.data.FIAT_CODES
 import com.fortis.wallet.data.defaultFiat
@@ -682,10 +681,8 @@ fun Shell(vm: WalletViewModel) {
         }
     }
     LaunchedEffect(vm.nav, vm.wallets.map { it.id }) {
-        while (vm.nav == NavTab.Home || vm.nav == NavTab.Settings || vm.nav == NavTab.Swaps) {
+        while (vm.nav == NavTab.Home || vm.nav == NavTab.Settings) {
             vm.refreshAllBalances()
-            vm.refreshQuote()
-            vm.refreshSwaps()
             kotlinx.coroutines.delay(45_000)
         }
     }
@@ -696,22 +693,12 @@ fun Shell(vm: WalletViewModel) {
                 .systemBarsPadding().imePadding().padding(horizontal = Fx.s4).padding(top = Fx.s3),
             verticalArrangement = Arrangement.spacedBy(Fx.s3),
         ) {
-            // A swap screen counts as the Swaps tab, wherever it was opened from.
-            NavBar(if (vm.swapRoute != null) NavTab.Swaps else vm.nav, vm.showSwap) { vm.go(it) }
+            NavBar(vm.nav) { vm.go(it) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                // A swap screen opens over the tabs (Home → Swap); a tab tap or Back closes it.
-                when (val route = vm.swapRoute) {
-                    SwapRoute.List -> SwapListScreen(vm)
-                    SwapRoute.New -> NewSwapScreen(vm)
-                    SwapRoute.Take -> TakeCodeScreen(vm)
-                    is SwapRoute.TakeListed -> TakeOfferScreen(vm, route.entry)
-                    is SwapRoute.Detail -> SwapDetailScreen(vm, route.id)
-                    null -> when (vm.nav) {
-                        NavTab.Home -> HomeTab(vm)
-                        NavTab.Wallet -> WalletTab(vm)
-                        NavTab.Settings -> SettingsTab(vm)
-                        NavTab.Swaps -> SwapListScreen(vm)
-                    }
+                when (vm.nav) {
+                    NavTab.Home -> HomeTab(vm)
+                    NavTab.Wallet -> WalletTab(vm)
+                    NavTab.Settings -> SettingsTab(vm)
                 }
             }
         }
@@ -722,14 +709,12 @@ fun Shell(vm: WalletViewModel) {
     if (vm.lightningWalletPrompt) CreateLightningWalletDialog(vm)
 }
 
-/** Home · Wallet · Swaps · ⚙. Swaps shows only while the edge offers swaps (or
- *  one is running); Settings is a cog, labelled for screen readers. */
+/** Home · Wallet · ⚙. Settings is a cog, labelled for screen readers. */
 @Composable
-private fun NavBar(current: NavTab, showSwaps: Boolean, onSelect: (NavTab) -> Unit) {
-    val labels = listOfNotNull(
+private fun NavBar(current: NavTab, onSelect: (NavTab) -> Unit) {
+    val labels = listOf(
         NavTab.Home to stringResource(R.string.nav_home),
         NavTab.Wallet to stringResource(R.string.nav_wallet),
-        (NavTab.Swaps to stringResource(R.string.nav_swaps)).takeIf { showSwaps },
         NavTab.Settings to stringResource(R.string.nav_settings),
     )
     TextTabs(labels, current, onSelect, icons = mapOf(NavTab.Settings to Icons.Filled.Settings))
@@ -748,8 +733,6 @@ private fun HomeTab(vm: WalletViewModel) {
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = Fx.s2),
     verticalArrangement = Arrangement.spacedBy(Fx.s4),
 ) {
-    // Running swaps first, while there are any.
-    ActiveSwapsSection(vm.swaps, vm::openSwap)
     // Both Lightning wallets can be held elsewhere: each banner names its wallet.
     for (lnChain in listOf(LN_CHAIN, LN_XBT_CHAIN)) {
         LightningTakeoverBanner(
@@ -807,13 +790,10 @@ private fun HomeTab(vm: WalletViewModel) {
                             style = FxType.fiatSmall, color = Fx.warn,
                         )
                     }
-                    // Its part in any running swap (why the balance moved).
-                    walletSwapLines(w.id, vm.swaps).forEach { WalletSwapText(it, vm::openSwap) }
                 }
             }
         }
     }
-    // Only when the edge quotes swaps (it answers GET /swap/quote) — or a swap is still running.
     if (vm.canAddWallet) PrimaryButton(stringResource(R.string.action_add_wallet)) { vm.addWallet() }
     else Text(stringResource(R.string.wallets_max, MAX_WALLETS), style = FxType.meta, color = Fx.textFaint)
     ErrorText(vm.error)
@@ -953,16 +933,6 @@ private fun SettingsTab(vm: WalletViewModel) {
                     style = FxType.meta, color = if (ex?.any == true) Fx.warn else Fx.text,
                 )
             }
-        }
-
-        if (vm.seedWallets.isNotEmpty()) GlassCard {
-            Text(stringResource(R.string.swap_recover_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.swap_recover_body), style = FxType.meta, color = Fx.textFaint)
-            GhostButton(
-                stringResource(if (vm.recovering) R.string.swap_recover_searching else R.string.swap_recover_action),
-                enabled = !vm.recovering, dense = true,
-            ) { vm.recoverSwaps() }
-            vm.recoverNote?.let { Text(it, style = FxType.meta, color = Fx.text) }
         }
 
         // The nodes run whichever wallet is open, so each Lightning wallet's card shows while it exists.
@@ -1157,8 +1127,6 @@ private fun WalletTab(vm: WalletViewModel) {
                             modifier = Modifier.clickable { tab = "timelock" },
                         )
                     }
-                    // Its part in any running swap (why the balance moved); tap to open it.
-                    walletSwapLines(c.id, vm.swaps).forEach { WalletSwapText(it, vm::openSwap) }
                     // `status` resolves fast (just a tip-height + pricing call) but
                     // `balances`/`history` come from the much slower address scan in
                     // the same refresh() — for a deep watch-only BTC wallet (paced

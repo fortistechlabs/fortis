@@ -17,11 +17,5 @@
             android:label="${devLabel}"
             tools:replace="android:label" />
 
-        <!-- debug only: the swap screens with fake data, for layout checks
-             (exported so `adb shell am start` can open it) -->
-        <activity
-            android:name=".SwapPreviewActivity"
-            android:exported="true"
-            android:theme="@style/Theme.Fortis" />
     </application>
 </manifest>

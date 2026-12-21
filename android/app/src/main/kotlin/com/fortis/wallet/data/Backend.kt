@@ -60,7 +60,7 @@ interface Backend {
     val label: String
     suspend fun status(): ChainStatus
     suspend fun balances(): Balances
-    /** Coins with at least [minConf] confirmations. Every spend (Send, a lock's funding, swaps, the swap
+    /** Coins with at least [minConf] confirmations. Every spend (Send, a lock's funding, the
      *  fee reserve, a move to Lightning) builds on these: coins in a block, never unconfirmed ones. */
     suspend fun utxos(minConf: UInt): List<WalletUtxo>
 
