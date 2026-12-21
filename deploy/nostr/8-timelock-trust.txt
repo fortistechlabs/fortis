@@ -1,0 +1,12 @@
+Timelock in Fortis Wallet doesn't ask you to trust Fortis.
+
+- No server, no custody. The lock is a script on the chain.
+- The key comes from your recovery phrase. Restore on a new phone and the wallet finds your locks again.
+- A lock can be exported as a descriptor, so other Bitcoin software can read it and unlock it without us.
+- Replay-protected: locking BTC never locks the same coins on XBT, or the other way round.
+
+The guarantee is Bitcoin's consensus rules, not our code.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #xbt #selfcustody

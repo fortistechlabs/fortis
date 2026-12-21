@@ -1,0 +1,11 @@
+New in Fortis Wallet: Timelock.
+
+Lock part of your on-chain BTC or XBT until a time you choose, from an hour to ten years. The lock is a Bitcoin Script on the chain itself (OP_CHECKLOCKTIMEVERIFY), so until the time passes nobody can spend those coins: not you, not the app, not Fortis. There is no early exit.
+
+When the time is up, "Unlock now" pays the coins back to your wallet. Restore your recovery phrase on a new phone and the wallet finds your locks again. A lock can also be backed up as a descriptor that other Bitcoin software can read, so you never depend on Fortis to get your coins out.
+
+Start with a small amount and a short time.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #xbt #selfcustody #timelock

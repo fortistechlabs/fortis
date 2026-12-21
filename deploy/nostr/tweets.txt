@@ -16,3 +16,14 @@ donal@fortis.cash pays into an XBT Lightning wallet. BTC addresses work too, lik
 First come, first served. Claim yours in the Fortis app, on Zapstore or fortistechlabs.com. Reply with the name you want 👇
 
 #xbt #lightning
+
+--- 3
+Does a timelock protect you from quantum computers? No.
+
+Fortis Timelock enforces when coins can move, not who can forge a signature. It is still an ordinary ECDSA key.
+
+What you get: a hard deadline you choose, no custodian.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #timelock

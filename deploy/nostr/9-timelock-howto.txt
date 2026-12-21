@@ -1,0 +1,12 @@
+How to use Timelock in Fortis Wallet (Android):
+
+1. Open the Timelock tab on an on-chain wallet.
+2. Enter an amount and a duration, from 1 hour to 10 years. The review screen shows the exact unlock date.
+3. Confirm. Your coins are sent to the lock.
+4. When the time is up, Unlock now pays them back to a fresh address in your wallet. It can also do this automatically while the app is open.
+
+There is no early exit, so start with a small amount and a short time. Minimum 20,000 sat per lock.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #xbt #timelock

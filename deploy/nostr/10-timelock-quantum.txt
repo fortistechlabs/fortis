@@ -1,0 +1,11 @@
+Does a timelock protect you from quantum computers? No, and we won't pretend it does.
+
+Fortis Timelock stops anyone spending your coins before the time is up. That is enforced by Bitcoin's consensus rules. It says nothing about who can forge a signature.
+
+A lock is a P2WSH output, so your public key stays behind a hash until you unlock. That is the same exposure as an address you haven't spent from yet. It is still an ordinary ECDSA key. If a quantum computer can break those keys, a lock won't save you.
+
+What a lock does give you is a hard deadline you choose, with no custodian in the loop.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #xbt #quantum #timelock

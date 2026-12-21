@@ -1,0 +1,9 @@
+Why lock your own coins?
+
+Because the person most likely to spend your savings at the wrong moment is you. A panic sell, a phishing page, a $5 wrench, a "just this once" trade.
+
+Fortis Timelock puts part of your BTC or XBT behind a Bitcoin Script (OP_CHECKLOCKTIMEVERIFY) until a date you pick. Until then every node on the network rejects a spend, whatever app makes it. Not you, not us.
+
+https://fortistechlabs.com/timelock
+
+#bitcoin #xbt #hodl #selfcustody
