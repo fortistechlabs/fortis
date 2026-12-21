@@ -1,7 +1,7 @@
 # XBT patches to vendored crates
 
 The LDK changes are also published as forks, as branches off the release tags they patch:
-[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.9, branch `xbt-patches-0.2.9`),
+[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.9),
 [`donaldevine/ldk-node`](https://github.com/donaldevine/ldk-node/tree/xbt-patches) (v0.7.1) and
 [`donaldevine/rust-esplora-client`](https://github.com/donaldevine/rust-esplora-client/tree/xbt-patches) (v0.12.3).
 They are not proposed upstream. The `tiny_http` patches below are not in a fork.
