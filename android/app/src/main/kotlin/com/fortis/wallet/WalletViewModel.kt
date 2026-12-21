@@ -1693,7 +1693,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The Swaps tab shows whenever the edge offers swaps — even with only
      *  watch-only / hardware wallets, where the page explains what's needed —
      *  or while a swap is running. */
-    val showSwap: Boolean get() = swapQuote != null || swaps.any { it.step.active }
+    /** The Swaps tab is retired. Running swaps stay reachable from Home and the wallet card. */
+    val showSwap: Boolean get() = false
     /** Swaps are on offer, but no wallet here can sign one. */
     val swapNeedsPhrase: Boolean get() = swapQuote != null && seedWallets.isEmpty()
 

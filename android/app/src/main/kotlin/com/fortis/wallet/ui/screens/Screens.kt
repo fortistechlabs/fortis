@@ -696,7 +696,7 @@ fun Shell(vm: WalletViewModel) {
             verticalArrangement = Arrangement.spacedBy(Fx.s3),
         ) {
             // A swap screen counts as the Swaps tab, wherever it was opened from.
-            NavBar(if (vm.swapRoute != null) NavTab.Swaps else vm.nav, vm.showSwap || vm.nav == NavTab.Swaps) { vm.go(it) }
+            NavBar(if (vm.swapRoute != null) NavTab.Swaps else vm.nav, vm.showSwap) { vm.go(it) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // A swap screen opens over the tabs (Home → Swap); a tab tap or Back closes it.
                 when (val route = vm.swapRoute) {
