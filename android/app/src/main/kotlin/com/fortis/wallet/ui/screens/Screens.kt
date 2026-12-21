@@ -924,13 +924,19 @@ private fun SettingsTab(vm: WalletViewModel) {
             ) { vm.scanKeyExposure() }
             vm.exposureScan?.forEach { r ->
                 val ex = r.exposure
+                val cross = r.cross?.takeIf { it.any }
                 Text(
                     when {
                         ex == null -> stringResource(R.string.exposure_unchecked, r.name)
                         ex.any -> stringResource(R.string.exposure_found, r.name, ex.addresses, fmtCoin(ex.sat), chainUnit(r.chain))
-                        else -> stringResource(R.string.exposure_clear, r.name)
-                    },
+                        cross == null -> stringResource(R.string.exposure_clear, r.name)
+                        else -> null
+                    }.orEmpty(),
                     style = FxType.meta, color = if (ex?.any == true) Fx.warn else Fx.text,
+                )
+                if (cross != null) Text(
+                    stringResource(R.string.exposure_cross, r.name, cross.addresses, fmtCoin(cross.sat), chainUnit(r.chain)),
+                    style = FxType.meta, color = Fx.warn,
                 )
             }
         }
@@ -1183,12 +1189,18 @@ private fun WalletTab(vm: WalletViewModel) {
             stringResource(if (c.chain == "xbt") R.string.hw_xbt_view_only else R.string.hw_btc_view_only),
             style = FxType.meta, color = Fx.warn,
         )
-        // A BTC wallet whose seed also runs an XBT wallet: the same keys and coins exist on both chains.
-        if (c.chain == "btc" && !c.watchOnly && !c.hardware && vm.wallets.any { it.chain == "xbt" && !it.watchOnly && !it.hardware }) {
+        // A BTC or XBT wallet whose seed also runs a wallet on the other chain: the same keys and coins exist on both.
+        val otherChain = if (c.chain == "btc") "xbt" else "btc"
+        if ((c.chain == "btc" || c.chain == "xbt") && !c.watchOnly && !c.hardware &&
+            vm.wallets.any { it.chain == otherChain && !it.watchOnly && !it.hardware }
+        ) {
             GlassCard {
-                Text(stringResource(R.string.split_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.split_body), style = FxType.meta, color = Fx.textFaint)
-                GhostButton(stringResource(R.string.split_action), enabled = b != null && b.settledSat > 0L, dense = true) { vm.splitFromXbt() }
+                Text(stringResource(R.string.split_title, otherChain.uppercase()), color = Fx.text, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(if (c.chain == "btc") R.string.split_body_btc else R.string.split_body_xbt, otherChain.uppercase()),
+                    style = FxType.meta, color = Fx.textFaint,
+                )
+                GhostButton(stringResource(R.string.split_action), enabled = b != null && b.settledSat > 0L, dense = true) { vm.splitCoins() }
             }
         }
         // Into the Lightning wallet of this wallet's own chain (BTC → Lightning, XBT → Lightning (XBT)).

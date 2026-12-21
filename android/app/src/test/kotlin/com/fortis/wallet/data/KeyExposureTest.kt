@@ -13,7 +13,7 @@ class KeyExposureTest {
 
     @Test fun fundedAddressThatSpentIsExposed() {
         val e = keyExposure(listOf(tx("a", "A")), coins("A" to 500L, "B" to 700L))
-        assertEquals(KeyExposure(1, 500L, setOf("A:0")), e)
+        assertEquals(1, e.addresses); assertEquals(500L, e.sat); assertEquals(setOf("A:0"), e.coinKeys)
         assertTrue(e.any)
     }
 
@@ -28,6 +28,20 @@ class KeyExposureTest {
 
     @Test fun sumsAcrossAddresses() {
         val e = keyExposure(listOf(tx("a", "A"), tx("b", "B")), coins("A" to 1L, "B" to 2L, "C" to 4L))
-        assertEquals(KeyExposure(2, 3L, setOf("A:0", "B:0")), e)
+        assertEquals(2, e.addresses); assertEquals(3L, e.sat); assertEquals(setOf("A:0", "B:0"), e.coinKeys)
+    }
+
+    @Test fun aKeySpentOnTheOtherChainExposesCoinsHere() {
+        val btc = keyExposure(listOf(tx("a", "A")), coins("B" to 5L)) // A spent on BTC, nothing funded on it
+        val xbt = keyExposure(emptyList(), coins("A" to 700L, "C" to 9L))
+        assertEquals(KeyExposure(1, 700L), crossExposure(xbt, btc))
+        assertFalse(crossExposure(btc, xbt).any)
+    }
+
+    @Test fun crossExposureLeavesOutWhatIsAlreadyExposedHere() {
+        val xbt = keyExposure(listOf(tx("a", "A")), coins("A" to 700L))
+        val btc = keyExposure(listOf(tx("b", "A")), emptyList())
+        assertTrue(xbt.any)
+        assertFalse(crossExposure(xbt, btc).any)
     }
 }

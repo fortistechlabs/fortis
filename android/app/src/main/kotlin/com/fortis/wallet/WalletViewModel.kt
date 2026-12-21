@@ -2513,13 +2513,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelPending() { pending = null }
 
     /**
-     * Split this BTC wallet's coins from XBT's. A seed run on both chains has the same keys and the same
-     * coins on both, so a plain spend on one can be replayed on the other. This sends every settled coin to
-     * a fresh address of this wallet in one transaction carrying the 100-byte OP_RETURN that XBT's
-     * consensus rejects: the old coins are spent on BTC but untouched on XBT, and the new BTC coins
-     * don't exist on XBT. No commission is taken (it is a move to yourself). The review sheet signs it.
+     * Split this wallet's coins from the other chain's. A seed run on both BTC and XBT has the same keys and
+     * the same coins on both, so a plain spend on one can be replayed on the other. This sends every settled
+     * coin to a fresh address of this wallet in one transaction. On BTC it carries the 100-byte OP_RETURN
+     * XBT's consensus rejects; an XBT spend is signed with SIGHASH_UNIFIED, which Bitcoin rejects, so it needs
+     * no guard. Either way the old coins are spent here but untouched on the other chain, and the new coins
+     * don't exist there. No commission is taken (it is a move to yourself). The review sheet signs it.
      */
-    fun splitFromXbt() {
+    fun splitCoins() {
         if (reviewing) return
         reviewing = true
         wrap {
@@ -2533,53 +2534,70 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun planSplit() {
         val c = config!!; val s = session!!; val b = active()
-        require(c.chain == "btc" && !c.watchOnly && !c.hardware) { str(R.string.split_btc_only) }
-        val sibling = wallets.firstOrNull { it.chain == "xbt" && !it.watchOnly && !it.hardware }
-            ?: throw Exception(str(R.string.split_no_xbt))
+        require((c.chain == "btc" || c.chain == "xbt") && !c.watchOnly && !c.hardware) { str(R.string.split_unsupported) }
+        val otherChain = if (c.chain == "btc") "xbt" else "btc"
+        val sibling = wallets.firstOrNull { it.chain == otherChain && !it.watchOnly && !it.hardware }
+            ?: throw Exception(str(R.string.split_no_sibling, otherChain.uppercase()))
         val other = withContext(Dispatchers.Default) { ensureSession(sibling.id, quiet = true) }
-            ?: throw Exception(str(R.string.split_no_xbt))
+            ?: throw Exception(str(R.string.split_no_sibling, otherChain.uppercase()))
         // Same seed = same keys: the first receive script is identical on both chains.
         val same = withContext(Dispatchers.Default) {
             s.view.addressAt(0u, 0u).scriptPubkeyHex == other.view.addressAt(0u, 0u).scriptPubkeyHex
         }
-        require(same) { str(R.string.split_not_same_seed) }
+        require(same) { str(R.string.split_not_same_seed, otherChain.uppercase()) }
         val spent = spentLocally(c.id)
         val utxos = b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
         require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
         val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb())
-        s.setIndices(c.nextReceive, c.nextChange)
-        val to = s.receiveAddress(c.nextReceive).address
+        // A fresh address on BOTH chains: the seed gives the same address at the same index on each, and a key
+        // revealed by a later spend on one chain would expose whatever the other chain holds there too.
+        val index = maxOf(c.nextReceive, sibling.nextReceive)
+        updateConfig(c.id) { it.copy(nextReceive = maxOf(it.nextReceive, index + 1)) } // so this wallet scans it
+        s.setIndices(index, c.nextChange)
+        val to = s.receiveAddress(index).address
         val total = utxos.sumOf { it.valueSat.toLong() }
+        val guard = if (c.chain == "btc") com.fortis.wallet.wallet.randomBytes(100) else null
         val plan = s.view.planPayment(
-            utxos, listOf(uniffi.wallet_ffi.PayTo(to, total.toULong())), feerate, 1u,
-            com.fortis.wallet.wallet.randomBytes(100), null, true,
+            utxos, listOf(uniffi.wallet_ffi.PayTo(to, total.toULong())), feerate, 1u, guard, null, true,
         )
-        pending = PlanPreview(plan, feerate, to, sweep = false, replayProtected = true)
+        pending = PlanPreview(plan, feerate, to, sweep = false, replayProtected = guard != null)
     }
 
-    /** One wallet's line in the Settings key-exposure scan: [exposure] null = it could not be checked. */
-    data class ExposureResult(val name: String, val chain: String, val exposure: KeyExposure?)
+    /** One wallet's line in the Settings key-exposure scan: [exposure] null = it could not be checked.
+     *  [cross]: coins exposed only because the same key was spent on the seed's other chain. */
+    data class ExposureResult(val name: String, val chain: String, val exposure: KeyExposure?, val cross: KeyExposure? = null)
 
     var exposureScan by mutableStateOf<List<ExposureResult>?>(null); private set
     var exposureScanning by mutableStateOf(false); private set
 
-    /** Scan every on-chain wallet (watch-only ones too) for coins on addresses whose key is already public. */
+    /** Scan every on-chain wallet (watch-only ones too) for coins on addresses whose key is already public,
+     *  here or, for a seed run on both BTC and XBT, on the other chain. */
     fun scanKeyExposure() {
         if (exposureScanning) return
         exposureScanning = true
         exposureScan = null
         viewModelScope.launch {
             try {
-                exposureScan = wallets.filter { !it.isLightning }.map { w ->
-                    val ex = runCatching {
-                        val b = if (w.id == config?.id) active() else {
-                            val sess = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) }
-                                ?: return@runCatching null
-                            overviewBackend(w, sess)
-                        }
-                        b.balances().exposure
+                val list = wallets.filter { !it.isLightning }
+                // exposure + the seed's identity (first receive script: the same on both chains for one seed)
+                val got = list.map { w ->
+                    runCatching {
+                        val sess = if (w.id == config?.id) session else withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) }
+                        val b = if (w.id == config?.id) active() else overviewBackend(w, sess ?: return@runCatching null)
+                        val ex = b.balances().exposure
+                        val seedId = sess?.let { withContext(Dispatchers.Default) { it.view.addressAt(0u, 0u).scriptPubkeyHex } }
+                        ex to seedId
                     }.getOrNull()
-                    ExposureResult(w.display, w.chain, ex)
+                }
+                exposureScan = list.mapIndexed { i, w ->
+                    val mine = got[i]
+                    val cross = mine?.second?.let { id ->
+                        list.indices.filter { j -> j != i && list[j].chain != w.chain && got[j]?.second == id }
+                            .mapNotNull { j -> got[j]?.first }
+                            .map { other -> crossExposure(mine.first, other) }
+                            .fold(KeyExposure()) { acc, e -> KeyExposure(acc.addresses + e.addresses, acc.sat + e.sat) }
+                    }
+                    ExposureResult(w.display, w.chain, mine?.first, cross)
                 }
             } finally {
                 exposureScanning = false
