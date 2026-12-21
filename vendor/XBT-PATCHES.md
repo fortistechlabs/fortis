@@ -1,7 +1,7 @@
 # XBT patches to vendored crates
 
 The LDK changes are also published as forks, as branches off the release tags they patch:
-[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.7),
+[`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) (v0.2.9, branch `xbt-patches-0.2.9`),
 [`donaldevine/ldk-node`](https://github.com/donaldevine/ldk-node/tree/xbt-patches) (v0.7.1) and
 [`donaldevine/rust-esplora-client`](https://github.com/donaldevine/rust-esplora-client/tree/xbt-patches) (v0.12.3).
 They are not proposed upstream. The `tiny_http` patches below are not in a fork.
@@ -100,7 +100,7 @@ whether we create it or check it; no call site reads config (Task 4).
 | lightning-transaction-sync | `src/lib.rs`, `src/xbt_tests.rs` | `xbt_sync_uses_index_hashes` | A mock Esplora serves an 80-byte tip, then a 164-byte tip with a watched transaction confirmed in it (regtest Knots fixtures); the sync reports the served ids and never calls the methods without a hash | 7 |
 | esplora-client | `src/xbt.rs` (new), `src/lib.rs` (`mod xbt`) | `header_from_bytes`, `merkle_block_from_bytes`, tests `parses_80_and_164_byte_headers`, `merkle_block_164_byte_header` | Headers of 80 or 164 bytes (the `Header` is bytes 0..80; any other length is `Error::InvalidResponse`). A merkle block proof is read with whichever header length makes its partial merkle tree commit to the header's merkle root (else the 80-byte reading's result, as upstream). Fixtures from regtest Knots. Replaces the spike's `xbt_header` / `xbt_merkle_block`, which recorded ids in `bitcoin::block::xbt_ids` | 7 |
 | esplora-client | `src/blocking.rs`, `src/async.rs` | `get_header_by_hash`, `get_merkle_block`; `get_response_hex`, `get_opt_response_hex` (`#[allow(dead_code)]`) | Parse through `crate::xbt`. Signatures unchanged; callers take the id from the hash they asked for or from the transaction's status. The two hex helpers are now unused | 7 |
-| (workspace) | `Cargo.toml` | `[patch.crates-io] bitcoin` removed; `workspace.exclude` adds `vendor/esplora-client-0.12.3`, `vendor/lightning-transaction-sync-0.2.7` | The vendored `bitcoin` (spike's `xbt_ids` map and `Header::block_hash` override) is deleted; crates.io `bitcoin` 0.32.102 (same version) is used. The two crates are excluded so their tests can run with `--manifest-path` | 7 |
+| (workspace) | `Cargo.toml` | `[patch.crates-io] bitcoin` removed; `workspace.exclude` adds `vendor/esplora-client-0.12.3`, `vendor/lightning-transaction-sync-0.2.8` | The vendored `bitcoin` (spike's `xbt_ids` map and `Header::block_hash` override) is deleted; crates.io `bitcoin` 0.32.102 (same version) is used. The two crates are excluded so their tests can run with `--manifest-path` | 7 |
 | ldk-node | `src/payment/mod.rs` | `check_chain_bolt11`, `check_chain_offer` (new), `tests::xbt_chain_tests` | XBT keeps BTC's chain hash and `lnbc`, so `option_blake2b` is the only mark. An XBT node refuses (`Error::WrongChain`) an invoice or offer without it, a BTC node one with it; "supports" (bit 512 or 513) counts as marked. A `Bolt11Invoice` without field 9 cannot exist (`from_signed` needs the features), so only the missing-bit case is reachable | 8 |
 | ldk-node | `src/payment/bolt11.rs` | `send`, `send_using_amount`, `send_probes`, `send_probes_using_amount` | Call `check_chain_bolt11` first, before any HTLC or probe. `UnifiedQrPayment::send` pays through these and `Bolt12Payment::send`, so it is covered | 8 |
 | ldk-node | `src/payment/bolt12.rs` | `send`, `send_using_amount` | Call `check_chain_offer` first | 8 |
@@ -138,19 +138,19 @@ lightning (needs `requires_unified_sigs` from `lightning-types` and
 `require_blake2b` from `lightning-invoice`):
 
 ```
-cargo test --manifest-path vendor/lightning-0.2.7/Cargo.toml \
-  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.5"' \
-  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.1"' --lib
+cargo test --manifest-path vendor/lightning-0.2.9/Cargo.toml \
+  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.9"' \
+  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.9"' --lib
 ```
 
 ldk-node:
 
 ```
 cargo test --manifest-path vendor/ldk-node/Cargo.toml \
-  --config 'patch.crates-io.lightning.path="vendor/lightning-0.2.7"' \
-  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.5"' \
-  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.1"' \
-  --config 'patch.crates-io.lightning-transaction-sync.path="vendor/lightning-transaction-sync-0.2.7"' \
+  --config 'patch.crates-io.lightning.path="vendor/lightning-0.2.9"' \
+  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.9"' \
+  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.9"' \
+  --config 'patch.crates-io.lightning-transaction-sync.path="vendor/lightning-transaction-sync-0.2.8"' \
   --config 'patch.crates-io.esplora-client.path="vendor/esplora-client-0.12.3"' --lib
 ```
 
@@ -165,10 +165,10 @@ lightning-transaction-sync (the XBT test runs its own mock Esplora; it is
 built only with `esplora-blocking`):
 
 ```
-cargo test --manifest-path vendor/lightning-transaction-sync-0.2.7/Cargo.toml --features esplora-blocking \
-  --config 'patch.crates-io.lightning.path="vendor/lightning-0.2.7"' \
-  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.5"' \
-  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.1"' \
+cargo test --manifest-path vendor/lightning-transaction-sync-0.2.8/Cargo.toml --features esplora-blocking \
+  --config 'patch.crates-io.lightning.path="vendor/lightning-0.2.9"' \
+  --config 'patch.crates-io.lightning-types.path="vendor/lightning-types-0.3.9"' \
+  --config 'patch.crates-io.lightning-invoice.path="vendor/lightning-invoice-0.34.9"' \
   --config 'patch.crates-io.esplora-client.path="vendor/esplora-client-0.12.3"' --lib
 ```
 
