@@ -208,6 +208,8 @@
     <!-- wallet tab -->
     <string name="wallet_none_open">No wallet open</string>
     <string name="wallet_choose">Choose a wallet</string>
+    <string name="wallet_key_exposed">Quantum risk: %1$d address(es) holding %2$s %3$s have already revealed their public key. Send those coins to a fresh address.</string>
+    <string name="wallet_key_exposed_move">Move to a fresh address</string>
     <string name="wallet_pending">%1$s %2$s pending</string>
     <string name="wallet_block">block %1$s</string>
     <string name="wallet_rescanning">rescanning %1$d%%</string>

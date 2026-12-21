@@ -205,6 +205,7 @@ class EsploraBackend(
         /** Confirmed coins the index summed instead of listing (an address
          *  dusted past its cap): in the balance, not spendable here. */
         val unlistedSat: Long = 0,
+        val exposure: KeyExposure = KeyExposure(),
     )
 
     private var snapshot: Snapshot? = null
@@ -289,7 +290,10 @@ class EsploraBackend(
                 isChange = a.branch == 1u,
             )
         }
-        return Snapshot(coins, txs.values.toList(), addrs.keys.toHashSet(), tip, degraded, unlisted).also {
+        val exposure = keyExposure(txs.values, unspent.map {
+            FundedCoin(it.getString("address"), "${it.getString("txid")}:${it.getInt("vout")}", it.getLong("value"))
+        })
+        return Snapshot(coins, txs.values.toList(), addrs.keys.toHashSet(), tip, degraded, unlisted, exposure).also {
             snapshot = it
             snapshotAt = startedAt
         }
@@ -657,8 +661,8 @@ class EsploraBackend(
         return balancesOf(u)
     }
 
-    private fun balancesFrom(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0) =
-        balancesOf(u, serverDegraded, unlistedSat)
+    private fun balancesFrom(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0, exposure: KeyExposure = KeyExposure()) =
+        balancesOf(u, serverDegraded, unlistedSat, exposure)
 
     /** [balances] and [history] from the exact same [batchSnapshot] call,
      *  instead of two separate suspend calls that each independently hit the
@@ -672,7 +676,7 @@ class EsploraBackend(
         if (batchOn) {
             try {
                 val s = batchSnapshot(false)
-                return balancesFrom(s.utxos, s.degraded, s.unlistedSat) to historyFrom(s.txs, s.mine, s.tip, count)
+                return balancesFrom(s.utxos, s.degraded, s.unlistedSat, s.exposure) to historyFrom(s.txs, s.mine, s.tip, count)
             } catch (e: ScanUnsupported) {
                 batchOn = false // fall through to the per-address walk
             }
@@ -790,11 +794,12 @@ internal fun unlistedSat(r: JSONObject, asked: Set<String>): Long {
 internal fun isOwnPendingChange(u: WalletUtxo): Boolean = u.isChange && u.confirmations < 1u
 
 /** The balance: confirmed coins plus your own pending change; [Balances.pendingSat] is only what others sent. */
-internal fun balancesOf(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0) = Balances(
+internal fun balancesOf(u: List<WalletUtxo>, serverDegraded: Boolean = false, unlistedSat: Long = 0, exposure: KeyExposure = KeyExposure()) = Balances(
     confirmedSat = u.filter { it.confirmations >= 1u || isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() } + unlistedSat,
     pendingSat = u.filter { it.confirmations < 1u && !isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() },
     serverDegraded = serverDegraded,
     ownPendingSat = u.filter { isOwnPendingChange(it) }.sumOf { it.valueSat.toLong() },
+    exposure = exposure,
 )
 
 /** Coins with at least [minConf] confirmations, nothing else (not your own pending change either). */

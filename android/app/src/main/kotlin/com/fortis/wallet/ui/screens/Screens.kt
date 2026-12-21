@@ -1116,6 +1116,17 @@ private fun WalletTab(vm: WalletViewModel) {
                         ),
                         style = FxType.fiatSmall, color = Fx.warn,
                     )
+                    // Coins on an address whose public key is already on-chain: quantum-exposed. Tap for the
+                    // fix (receive on a fresh address, then move them there).
+                    if (b != null && b.exposure.any) Text(
+                        stringResource(R.string.wallet_key_exposed, b.exposure.addresses, fmt(b.exposure.sat), unit),
+                        style = FxType.fiatSmall, color = Fx.warn,
+                    )
+                    if (b != null && b.exposure.any && (!c.watchOnly || c.hardware)) {
+                        TextButton({ vm.moveExposedCoins() }) {
+                            Text(stringResource(R.string.wallet_key_exposed_move), color = Fx.signal)
+                        }
+                    }
                     // Coins in a timelock are not in this balance: say where they are and when they open.
                     com.fortis.wallet.lock.lockSummary(vm.timelocks.filter { it.walletId == c.id }, vm.timelockMedian)?.let { ls ->
                         Text(

@@ -33,6 +33,8 @@ data class Balances(
     /** Of [confirmedSat]: your own change from a send still waiting for its first block. It is shown in
      *  the balance but never spent: nothing builds on a coin until it is in a block. */
     val ownPendingSat: Long = 0,
+    /** Coins on addresses whose public key is already on-chain (see [KeyExposure]). Batched scans only. */
+    val exposure: KeyExposure = KeyExposure(),
 ) {
     /** The coins that are in a block: all that can be spent. */
     val settledSat: Long get() = (confirmedSat - ownPendingSat).coerceAtLeast(0L)

@@ -3160,6 +3160,28 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelPending() { pending = null }
 
+    /** Quantum-exposed coins (their address already revealed its key): plan sweeping just those to this
+     *  wallet's next fresh receive address. The review sheet then signs and sends it as any payment. */
+    fun moveExposedCoins() {
+        val ex = balances?.exposure?.takeIf { it.any } ?: return
+        if (reviewing) return
+        reviewing = true
+        wrap {
+            try {
+                val c = config!!; val s = session!!
+                val to = s.receiveAddress(c.nextReceive).address
+                setCoinChoice(ex.coinKeys, ex.sat)
+                try {
+                    planPayment(to, 0L, true, null, 6, false, false)
+                } finally {
+                    clearCoinControl() // the choice was only for this plan
+                }
+            } finally {
+                reviewing = false
+            }
+        }
+    }
+
     /** On-chain → Lightning: plans moving [amountSat] (everything leaving this wallet, fees
      *  included) from the selected on-chain wallet to the Lightning wallet of its chain. The
      *  review sheet then signs and sends the deposit as any payment. */
