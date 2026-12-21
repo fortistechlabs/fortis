@@ -2512,6 +2512,51 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelPending() { pending = null }
 
+    /**
+     * Split this BTC wallet's coins from XBT's. A seed run on both chains has the same keys and the same
+     * coins on both, so a plain spend on one can be replayed on the other. This sends every settled coin to
+     * a fresh address of this wallet in one transaction carrying the 100-byte OP_RETURN that XBT's
+     * consensus rejects: the old coins are spent on BTC but untouched on XBT, and the new BTC coins
+     * don't exist on XBT. No commission is taken (it is a move to yourself). The review sheet signs it.
+     */
+    fun splitFromXbt() {
+        if (reviewing) return
+        reviewing = true
+        wrap {
+            try {
+                planSplit()
+            } finally {
+                reviewing = false
+            }
+        }
+    }
+
+    private suspend fun planSplit() {
+        val c = config!!; val s = session!!; val b = active()
+        require(c.chain == "btc" && !c.watchOnly && !c.hardware) { str(R.string.split_btc_only) }
+        val sibling = wallets.firstOrNull { it.chain == "xbt" && !it.watchOnly && !it.hardware }
+            ?: throw Exception(str(R.string.split_no_xbt))
+        val other = withContext(Dispatchers.Default) { ensureSession(sibling.id, quiet = true) }
+            ?: throw Exception(str(R.string.split_no_xbt))
+        // Same seed = same keys: the first receive script is identical on both chains.
+        val same = withContext(Dispatchers.Default) {
+            s.view.addressAt(0u, 0u).scriptPubkeyHex == other.view.addressAt(0u, 0u).scriptPubkeyHex
+        }
+        require(same) { str(R.string.split_not_same_seed) }
+        val spent = spentLocally(c.id)
+        val utxos = b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent }
+        require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
+        val feerate = b.feerateSatVb(6).coerceIn(1uL, uniffi.wallet_ffi.maxSwapFeerateSatVb())
+        s.setIndices(c.nextReceive, c.nextChange)
+        val to = s.receiveAddress(c.nextReceive).address
+        val total = utxos.sumOf { it.valueSat.toLong() }
+        val plan = s.view.planPayment(
+            utxos, listOf(uniffi.wallet_ffi.PayTo(to, total.toULong())), feerate, 1u,
+            com.fortis.wallet.wallet.randomBytes(100), null, true,
+        )
+        pending = PlanPreview(plan, feerate, to, sweep = false, replayProtected = true)
+    }
+
     /** One wallet's line in the Settings key-exposure scan: [exposure] null = it could not be checked. */
     data class ExposureResult(val name: String, val chain: String, val exposure: KeyExposure?)
 

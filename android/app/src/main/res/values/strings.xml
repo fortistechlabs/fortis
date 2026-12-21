@@ -215,6 +215,12 @@
     <string name="exposure_clear">%1$s: no exposed keys</string>
     <string name="exposure_found">%1$s: %2$d address(es) holding %3$s %4$s are exposed</string>
     <string name="exposure_unchecked">%1$s: could not be checked</string>
+    <string name="split_title">Split from XBT</string>
+    <string name="split_body">Your BTC and XBT wallets share one seed, so the same coins exist on both chains and a plain spend on one can be replayed on the other. This moves all your BTC to a fresh address in one replay-protected transaction. It costs a network fee, no commission.</string>
+    <string name="split_action">Split my coins</string>
+    <string name="split_btc_only">Only a software BTC wallet can be split.</string>
+    <string name="split_no_xbt">There is no unlocked XBT wallet on this device, so there is nothing to split from.</string>
+    <string name="split_not_same_seed">This BTC wallet and your XBT wallet use different seeds, so their coins can\'t be replayed against each other.</string>
     <string name="wallet_pending">%1$s %2$s pending</string>
     <string name="wallet_block">block %1$s</string>
     <string name="wallet_rescanning">rescanning %1$d%%</string>

@@ -1183,6 +1183,14 @@ private fun WalletTab(vm: WalletViewModel) {
             stringResource(if (c.chain == "xbt") R.string.hw_xbt_view_only else R.string.hw_btc_view_only),
             style = FxType.meta, color = Fx.warn,
         )
+        // A BTC wallet whose seed also runs an XBT wallet: the same keys and coins exist on both chains.
+        if (c.chain == "btc" && !c.watchOnly && !c.hardware && vm.wallets.any { it.chain == "xbt" && !it.watchOnly && !it.hardware }) {
+            GlassCard {
+                Text(stringResource(R.string.split_title), color = Fx.text, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.split_body), style = FxType.meta, color = Fx.textFaint)
+                GhostButton(stringResource(R.string.split_action), enabled = b != null && b.settledSat > 0L, dense = true) { vm.splitFromXbt() }
+            }
+        }
         // Into the Lightning wallet of this wallet's own chain (BTC → Lightning, XBT → Lightning (XBT)).
         val canMove = !c.watchOnly && !c.hardware &&
             (c.network == "mainnet" || c.network == "bitcoin") &&
@@ -1320,7 +1328,8 @@ private fun SendTab(vm: WalletViewModel) {
     var feeFromAmount by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf(6) }
     var custom by remember { mutableStateOf("") }
-    var replayProtect by remember { mutableStateOf(false) }
+    // On by default for BTC: an unguarded send can be replayed on XBT, which shares the same keys and coins.
+    var replayProtect by remember { mutableStateOf(true) }
     val c = vm.config
     val isBtc = c?.chain == "btc"
     val network = c?.network ?: "bitcoin"
