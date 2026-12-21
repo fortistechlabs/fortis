@@ -692,9 +692,11 @@ internal fun SwapListContent(
         }
         PrimaryButton(stringResource(R.string.action_add_wallet)) { onAddWallet() }
     } else {
-        if (!canStart) Text(stringResource(R.string.swap_unavailable), style = FxType.meta, color = Fx.textFaint)
-        PrimaryButton(stringResource(R.string.swap_new), enabled = canStart) { onNew() }
-        GhostButton(stringResource(R.string.swap_take_code), enabled = canStart) { onTake() }
+        if (!canStart) Text(stringResource(R.string.swap_retired), style = FxType.meta, color = Fx.textFaint)
+        else {
+            PrimaryButton(stringResource(R.string.swap_new)) { onNew() }
+            GhostButton(stringResource(R.string.swap_take_code)) { onTake() }
+        }
     }
     val (active, history) = swaps.partition { it.step.active }
     if (swaps.isEmpty()) Text(stringResource(R.string.swap_none), style = FxType.meta, color = Fx.textFaint)

@@ -1710,9 +1710,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The open public offers (Swaps page); `null` until the first load. */
     var book by mutableStateOf<com.fortis.wallet.data.Book?>(null); private set
 
-    fun refreshBook() = viewModelScope.launch {
-        runCatching { fortis.swapApi.book() }.onSuccess { book = it }
-    }
+    fun refreshBook() = viewModelScope.launch { } // retired with new swaps
 
     /** The take being attempted, kept for its retries: (offer id | amount) →
      *  client id and keys, so a retry after a lost reply takes once, and under
@@ -1805,9 +1803,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** This phone's own xbt.live reading, shown as the reference on the new-swap screen (`null` when unavailable). */
     var swapReference by mutableStateOf<XbtLive.Reference?>(null); private set
 
+    /** New swaps are retired: no quote is ever fetched, so nothing can start one. Swaps already in
+     *  flight still run, refund and show in the list. */
     fun refreshQuote() = viewModelScope.launch {
-        swapQuote = runCatching { fortis.swapApi.quote() }.getOrNull()
-        swapReference = runCatching { fortis.swapReference() }.getOrNull()
+        swapQuote = null
+        swapReference = null
     }
 
     fun refreshSwaps() = viewModelScope.launch {
