@@ -2,6 +2,11 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.8.2 (51) — 2026-12-22
+
+- Numbers and text now use a slashed zero, so a 0 is no longer mistaken for an 8. It applies to balances, amounts,
+  History, addresses and the text boxes.
+
 ## 0.8.1 (50) — 2026-12-22
 
 - Split: the card on a BTC or XBT wallet now shows only when the wallet holds coins that also exist on the same
