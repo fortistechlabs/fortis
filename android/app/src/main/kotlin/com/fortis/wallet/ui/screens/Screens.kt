@@ -549,7 +549,8 @@ fun RevealSeedScreen(vm: WalletViewModel) {
                 if (passphrase.isNotEmpty()) {
                     Text(caps(stringResource(R.string.reveal_passphrase_label)), style = FxType.label)
                     Text(
-                        passphrase, color = Fx.text, fontFamily = Mono,
+                        passphrase, color = Fx.text,
+                        style = androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = Mono, fontFeatureSettings = "zero"),
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Fx.rSm)).background(Fx.panelRaised).padding(Fx.s4),
                     )
                 } else {

@@ -99,7 +99,7 @@ val Mono = FontFamily(
 )
 
 private fun mono(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Fx.text) =
-    TextStyle(fontFamily = Mono, fontWeight = weight, fontSize = size.sp, color = color, fontFeatureSettings = "tnum")
+    TextStyle(fontFamily = Mono, fontWeight = weight, fontSize = size.sp, color = color, fontFeatureSettings = "tnum, zero")
 
 /** The named type scale (see /DESIGN.md). `label`, `nav` and `button` are set in
  *  capitals — Compose has no text-transform, so callers wrap the text in `caps()`
@@ -111,16 +111,16 @@ object FxType {
     /** Recovery-phrase grid — 13 sp so "13  favorite" fits a third of a 360 dp phone. */
     val phrase = mono(13)
     val fiatSmall = mono(13, color = Fx.textDim)
-    val title = TextStyle(fontFamily = Mono, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Fx.text)
-    val body = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 15.sp)
-    val meta = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = Fx.textDim)
+    val title = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Fx.text)
+    val body = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.Normal, fontSize = 15.sp)
+    val meta = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.Normal, fontSize = 13.sp, color = Fx.textDim)
     /** Uppercase at the call site. */
-    val label = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.08.em, color = Fx.textDim)
+    val label = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.08.em, color = Fx.textDim)
     /** Uppercase at the call site. */
-    val nav = TextStyle(fontFamily = Mono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.06.em)
+    val nav = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.06.em)
     /** Uppercase at the call site. */
     val button = nav
-    val brand = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 32.sp, color = Fx.text)
+    val brand = TextStyle(fontFamily = Mono, fontFeatureSettings = "zero", fontWeight = FontWeight.Medium, fontSize = 32.sp, color = Fx.text)
 }
 
 /** Material's scale, all in [Mono] (Material components and an unstyled `Text`
@@ -128,7 +128,7 @@ object FxType {
  *  initialiser touches this file, so an eager value could capture half-built styles. */
 val FortisType by lazy {
     Typography().run {
-        fun TextStyle.mono() = copy(fontFamily = Mono)
+        fun TextStyle.mono() = copy(fontFamily = Mono, fontFeatureSettings = "zero")
         Typography(
             displayLarge = FxType.balance, displayMedium = displayMedium.mono(), displaySmall = displaySmall.mono(),
             headlineLarge = headlineLarge.mono(), headlineMedium = headlineMedium.mono(), headlineSmall = headlineSmall.mono(),

@@ -17,10 +17,10 @@ class TypeScaleTest {
     }
 
     @Test
-    fun valueStylesAreMonoAndTabular() {
+    fun valueStylesAreMonoTabularAndSlashedZero() {
         for ((name, s) in values) {
             assertEquals(name, Mono, s.fontFamily)
-            assertEquals(name, "tnum", s.fontFeatureSettings)
+            assertEquals(name, "tnum, zero", s.fontFeatureSettings) // a slashed 0 is not mistaken for an 8
         }
     }
 

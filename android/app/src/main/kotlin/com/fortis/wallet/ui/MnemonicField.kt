@@ -94,7 +94,7 @@ fun MnemonicField(
                 capitalization = KeyboardCapitalization.None,
                 keyboardType = KeyboardType.Password,
             ),
-            textStyle = LocalTextStyle.current.copy(color = Fx.text, fontFamily = Mono),
+            textStyle = LocalTextStyle.current.copy(color = Fx.text, fontFamily = Mono, fontFeatureSettings = "zero"),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Fx.text,
                 unfocusedTextColor = Fx.text,

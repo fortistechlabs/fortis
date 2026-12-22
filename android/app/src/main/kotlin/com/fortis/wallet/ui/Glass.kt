@@ -230,6 +230,7 @@ fun Field(
             textStyle = LocalTextStyle.current.copy(
                 color = Fx.text,
                 fontFamily = Mono,
+                fontFeatureSettings = "zero",
             ),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Fx.text,
