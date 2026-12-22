@@ -1202,8 +1202,10 @@ private fun WalletTab(vm: WalletViewModel) {
         )
         // A BTC or XBT wallet whose seed also runs a wallet on the other chain: the same keys and coins exist on both.
         val otherChain = if (c.chain == "btc") "xbt" else "btc"
+        // Only worth showing when this wallet holds coins that are also on the other chain (same txid:vout).
+        androidx.compose.runtime.LaunchedEffect(c.id, b?.settledSat) { vm.refreshSplitOffered() }
         if ((c.chain == "btc" || c.chain == "xbt") && !c.watchOnly && !c.hardware &&
-            vm.wallets.any { it.chain == otherChain && !it.watchOnly && !it.hardware }
+            b != null && b.settledSat > 0L && vm.splitOffered
         ) {
             GlassCard {
                 Text(stringResource(R.string.split_title, otherChain.uppercase()), color = Fx.text, fontWeight = FontWeight.SemiBold)
@@ -1211,7 +1213,7 @@ private fun WalletTab(vm: WalletViewModel) {
                     stringResource(if (c.chain == "btc") R.string.split_body_btc else R.string.split_body_xbt, otherChain.uppercase()),
                     style = FxType.meta, color = Fx.textFaint,
                 )
-                GhostButton(stringResource(R.string.split_action), enabled = b != null && b.settledSat > 0L, dense = true) { vm.splitCoins() }
+                GhostButton(stringResource(R.string.split_action), dense = true) { vm.splitCoins() }
             }
         }
         // Into the Lightning wallet of this wallet's own chain (BTC → Lightning, XBT → Lightning (XBT)).

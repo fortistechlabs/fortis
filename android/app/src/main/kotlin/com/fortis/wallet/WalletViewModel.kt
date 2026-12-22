@@ -2605,6 +2605,32 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** True when this wallet holds coins whose very outpoints (txid:vout) also exist on the same seed's wallet
+     *  on the other chain: those are the coins a transaction could be replayed on. Drives the Split card. */
+    var splitOffered by mutableStateOf(false); private set
+
+    fun refreshSplitOffered() {
+        val c = config ?: return
+        val me = c.id
+        splitOffered = false // never show another wallet's answer while this one is checked
+        if ((c.chain != "btc" && c.chain != "xbt") || c.watchOnly || c.hardware) return
+        viewModelScope.launch {
+            val res = runCatching {
+                val mySess = session ?: return@runCatching false
+                val seedId = withContext(Dispatchers.Default) { mySess.view.addressAt(0u, 0u).scriptPubkeyHex }
+                val mine = active().utxos(1u).map { "${it.txid}:${it.vout}" }.toSet()
+                if (mine.isEmpty()) return@runCatching false
+                for (w in wallets.filter { !it.isLightning && it.id != me && it.chain != c.chain && !it.watchOnly && !it.hardware }) {
+                    val sess = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: continue
+                    if (withContext(Dispatchers.Default) { sess.view.addressAt(0u, 0u).scriptPubkeyHex } != seedId) continue
+                    if (overviewBackend(w, sess).utxos(1u).any { "${it.txid}:${it.vout}" in mine }) return@runCatching true
+                }
+                false
+            }.getOrDefault(false)
+            if (config?.id == me) splitOffered = res
+        }
+    }
+
     /** Coins here whose key was spent on the same seed's wallet on the other chain (null = not checked / none). */
     var crossExposureHere by mutableStateOf<KeyExposure?>(null); private set
 
