@@ -1,0 +1,9 @@
+Fortis Wallet is on Zapstore.
+
+Zapstore is an app store built on Nostr: no Google account, no sign-up. Each release is signed with our Nostr key, and the app's own signing certificate is linked to that same identity, so you can check an update really comes from us.
+
+Bitcoin XBT, Bitcoin BTC and Lightning on both chains, with your keys on your phone. Open source, no analytics, no ads.
+
+https://zapstore.dev/apps/com.fortistechlabs.wallet
+
+#zapstore #bitcoin #xbt #lightning #nostr
