@@ -27,7 +27,6 @@
     <a class="brand" href="/"><img src="/icon.svg" alt=""> Fortis Tech Labs</a>
     <span class="links">
       <a href="/#wallet">Wallet</a>
-      <a href="/swaps">Swaps</a>
       <a href="/lightning">Lightning</a>
       <a href="https://github.com/fortistechlabs/fortis" target="_blank" rel="noopener">Source</a>
       <a href="/privacy" aria-current="page">Privacy</a>
@@ -37,7 +36,7 @@
 <div class="wrap legal">
 
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective 26 Nov 2026 · applies to the Fortis&nbsp;Wallet mobile app and its backend service, operated by Fortis&nbsp;Tech&nbsp;Labs.</p>
+  <p class="meta">Effective 22 Dec 2026 · applies to the Fortis&nbsp;Wallet mobile app and its backend service, operated by Fortis&nbsp;Tech&nbsp;Labs.</p>
 
   <p>Fortis Wallet is a wallet for Bitcoin&nbsp;XBT, Bitcoin&nbsp;BTC and
   Lightning. Your keys and recovery phrases are generated on your device, encrypted
@@ -154,34 +153,11 @@
   before you sign. It is part of the transaction you approve — not something we
   can charge afterwards.</p>
 
-  <h2>8. Swaps</h2>
-  <p>Swaps (BTC ⇄ XBT with another person) are optional. They are atomic and
-  non-custodial: your coins sit in a contract on chain that only you and the
-  other person can spend, never with us. To arrange and follow a swap, the app
-  sends the backend:</p>
-  <ul>
-    <li><strong>Your offer:</strong> direction, amount, your limit price, whether it
-      is private, a random request ID, and a <em>recovery tag</em> derived from your
-      recovery phrase (we store only a hash of it), so a phone restored from your
-      phrase can find a swap that still has your coins locked.</li>
-    <li><strong>The swap itself:</strong> the swap's public keys, the hashed secret
-      that locks both contracts (and a random value that lets your phrase rebuild
-      it), the transactions that fund the contracts, refund and claim transactions
-      signed in advance for our watchtower (they can only pay you), and, if a match
-      is cancelled, the release that returns the other side's coins. None of it can
-      move your coins anywhere but to you.</li>
-    <li><strong>Swap step logs:</strong> the steps your phone took (for example
-      "funded", "waiting for confirmations") with the transaction IDs involved, to
-      diagnose a swap that goes wrong. They contain no keys, balances or other
-      addresses.</li>
-  </ul>
-  <p>Offers and matches are deleted 7 days after a swap ends, except what a
-  pending refund still needs; the hashed recovery tags are kept so a swap index is
-  never reused. To check prices and the other side's coins without relying on us
-  alone, the app also contacts xbt.live (<code>xbt.live</code>, for a price
-  reference) and the public explorers mempool.space, blockstream.info,
-  mempool.kilombino.com and mempool.guide (transaction lookups); they see your IP
-  address and the transactions looked up.</p>
+  <h2>8. Swaps (removed)</h2>
+  <p>Fortis no longer offers swaps: version 0.8.0 removed them from the app, and the
+  app no longer contacts xbt.live. Data from swaps made with earlier versions is
+  deleted from the backend 7 days after the swap ended, except what a pending refund
+  still needs; the hashed recovery tags are kept so a swap index is never reused.</p>
 
   <h2>9. Lightning (beta)</h2>
   <p>Lightning is optional: it is a separate wallet you add with <em>Add wallet →
@@ -254,15 +230,13 @@
   <ul>
     <li><strong>Data collected:</strong> approximate/precise location — none;
       personal info — none; financial info — wallet addresses and on-chain transaction
-      data (public), submitted transactions, and, if you swap, your offers and the
-      swap's public transaction data; with a Lightning wallet, your node ID, Fortis
+      data (public), submitted transactions; with a Lightning wallet, your node ID, Fortis
       balance and the payments that pass through our LSP; app activity — error reports
       and, if you send one, support messages; device IDs — none, apart from the Firebase
       push token if you have a Lightning wallet.</li>
     <li><strong>Data shared:</strong> wallet addresses and IP address are processed by
       Cloudflare (infrastructure) and, during a backend outage, by mempool.space / mempool.guide
-      (fallback data source); during a swap, transaction lookups go to the public
-      explorers and xbt.live listed in section 8; with a Lightning wallet, the push token
+      (fallback data source); with a Lightning wallet, the push token
       and notification text are processed by Google Firebase, and support tickets reach
       our inbox through Google Gmail.</li>
     <li><strong>Security practices:</strong> data encrypted in transit (HTTPS);

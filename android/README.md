@@ -72,7 +72,7 @@ then drop the `dev.gobley.*` plugins + `cargo {}` / `uniffi {}` blocks and add
 | `data/Store.kt` | DataStore — the encrypted seed + config |
 | `data/EsploraBackend.kt` · `GatewayBackend.kt` | chain backends (OkHttp) |
 | `ui/theme/Theme.kt` · `ui/Glass.kt` | the Graphite signal tokens (`Fx`), type scale (`FxType`) + components — see `/DESIGN.md` |
-| `ui/screens/Screens.kt` | all screens, except `HwConnectScreen.kt` (connect a hardware wallet) and `SwapScreens.kt` (swaps) |
+| `ui/screens/Screens.kt` | all screens, except `HwConnectScreen.kt` (connect a hardware wallet) |
 
 ## Done since first cut
 
@@ -93,91 +93,11 @@ and is parsed and checked in Rust (`wallet-core/src/account_import.rs`, bound as
 `importAccount` / `UrAccountScanner`); the BTC watch-only wallet it creates
 is offered as an XBT twin too.
 
-## Swaps
+## Swaps (removed)
 
-Peer-to-peer BTC ⇄ XBT atomic swaps through a `fortis-edge --swap` coordinator
-(API, price rules and the watchtower: `crates/fortis-edge/README.md`). The Swap
-button on Home appears only while the edge answers `GET /swap/quote` (or a swap is
-still running), so nothing shows until the server enables it. Screens are in
-`ui/screens/SwapScreens.kt` (list, new offer, take a private code, detail). The
-Swaps page also lists the offers waiting for a match (`GET /swap/book`, every 15 s
-while shown), each with a funds line from `fundsFor` (only wallets that can sign
-count); tapping one opens Take offer, which takes all or part of it at its own
-price (`POST /swap/offers/{id}/take`, one client id per attempt so a retry takes
-once) and starts the swap like a taken code. An offer is matched once: taking part of
-it ends it (the seller's app withdraws the rest, as for any matched offer), and
-the Take screen says so.
-
-```
-SwapScreens ─► WalletViewModel ─► SwapEngine ─► SwapApi (edge /swap/*)
-                                      │       └► ChainWatch (edge /xbt, /btc)
-SwapService (foreground, 20 s) ─┐     └► SwapCrypto ─► wallet-ffi SwapSession
-SwapWorker (15 min, boot)      ─┼─► SwapRunner ─► SwapEngine.step(id)
-unlock hook                    ─┘
-```
-
-| | |
-|---|---|
-| `swap/SwapEngine.kt` | the per-swap state machine, one `step` at a time: post the offer, validate the matched terms against our own NeoxEX price (`validateSwapTerms`), exchange keys / hashlock over the edge relay, fund our HTLC (through a `Funder`), verify theirs, redeem or refund. Hands the refund (and the participant's presigned redeem) to the edge watchtower, and refunds by itself once the timelock passes. |
-| `swap/SwapRunner.kt` | steps every active swap, each in its own coroutine; a swap still inside its step is skipped, not queued. One instance, shared by everything below. |
-| `swap/SwapService.kt` + `StartGate.kt` | `dataSync` foreground service ("Swap in progress"), ticking every 20 s while any swap is active and stopping itself when none is. `StartGate` makes the start / stop decisions atomic so the service is never left alive with no loop. |
-| `swap/SwapWorker.kt` | WorkManager fallback: one pass every 15 min (unique work `swap-sync`) and whenever Android won't run the service (started from the background, or the daily `dataSync` budget spent). |
-| `swap/BootReceiver.kt` | after a reboot, one `SwapWorker` pass (Android 15 forbids starting a `dataSync` service from boot). |
-| `swap/SwapCrypto.kt` | the seam over wallet-ffi's `SwapSession`, so the engine's JVM tests run against a fake. |
-| `swap/SwapNotifications.kt` | the in-progress line and one alert each for matched, needs funding, they funded, done, failed and refunding. Tapping opens the app, which steps the swaps at once. |
-| `data/SwapApi.kt` | the edge client. Offers are posted with a `client_id` so a retry returns the same offer. |
-| `data/ChainCheck.kt` | independent explorers (BTC: mempool.space, then blockstream.info; XBT: mempool.kilombino.com, then mempool.guide), so a hostile edge can't cost coins: the counterparty's funding is believed only once an explorer shows the same output, unspent, with the confirmations (before the participant funds, and before the initiator reveals the preimage); the redeems go out through an explorer as well as the edge; and the participant looks for the preimage there too when the edge shows no spender. The swap settles (REFUNDED or DONE, which wipes the swap keys) only once an explorer shows the spend confirmed (for a refund, that it is ours: no preimage in it); a "spent" from the edge alone never stops the phone sending its refund, and refunds go out through an explorer too. An explorer that can't be reached means wait, never go ahead. |
-| `data/SwapStore.kt` | all swap records in one DataStore blob (`fortis_swaps`), plus the edge token. |
-| `data/SwapKeystore.kt` | wraps each swap's two signing secrets with an AES-GCM Keystore key (`fortis_swap_v1`) that does **not** need biometrics, so a swap can refund or redeem in the background while the app is locked. Each secret controls one swap's HTLCs only and is blanked when the swap settles. |
-
-How a swap survives the process dying:
-- **Swap index.** Swap indices count up per seed (0, 1, 2, …; the counter is
-  keyed by the seed's master fingerprint and never reuses an index any record
-  holds). Every offer and take carries a recovery tag, `HMAC-SHA256(k_rec, index)`
-  with `k_rec` at `m/84'/0'/0'/3'`, which the edge keeps unique: a tag used before
-  is refused (`409 "this swap index was used before"`); the app then catches its
-  counter up (a look-only `POST /swap/recover`) and retries on the next index
-  (`swap/SwapIndex.kt`). An index whose request the edge refused for another
-  reason is given back, so the restore scan's gaps stay short. The initiator's
-  preimage also takes 16 random bytes the phone draws per swap (relayed with the
-  hashlock), so even an index used twice never repeats a preimage. Older swaps
-  keep their random indices.
-- **Restore.** After restoring a seed (and after "Also add on …"), and from
-  Settings → **Find my swaps**, the app derives the seed's tags in order and asks
-  `POST /swap/recover` (100 at a time, until 20 in a row are unknown;
-  `swap/Recovery.kt`), looking only. Swaps whose own leg is funded and not
-  settled, and that this phone doesn't already run, are then claimed (the edge
-  issues fresh owner secrets for just those) and rebuilt at that funding (never
-  funding again): the engine takes the counterparty's keys, the hashlock and the
-  preimage nonce from the relay, checks with an independent explorer that the
-  funding is exactly the HTLC the rebuilt session makes (else the swap stops,
-  nothing signed; an explorer that doesn't answer or doesn't know the funding
-  means wait), and then refunds or redeems as usual. A swap needs both of the seed's wallets (XBT and
-  BTC); one missing is reported, not guessed. Swaps made before tags existed
-  stay with the watchtower.
-- **Provisional record.** A swap is saved (step `PROVISIONAL`, keyed by its
-  `client_id`) before the offer is posted. If the app dies mid-POST, the retry
-  finds the same offer on the edge and the record is re-keyed to the real offer id.
-- **Funding.** The signed funding transaction and its txid are saved before
-  broadcast, so a funding the chain hasn't shown yet is re-sent as it was, never
-  re-planned.
-- **Watchtower.** Once funded, the phone gives the edge its refund, and the
-  participant also gives a presigned redeem of the initiator's XBT HTLC. If the
-  phone is gone when the preimage appears on BTC, the edge finishes the redeem.
-- **Cancelled before the participant funds.** Contracts are versioned by the
-  match's terms (`contract_version`): v1 (claim or refund) for swaps matched
-  before, v2 for new ones, which adds a cooperative **release** both sides sign
-  (no secret, no timelock). When the edge cancels a match with only the
-  initiator's XBT locked, the initiator asks for a release, the participant's
-  app signs it (only if nothing of its own is funded or in flight, and it never
-  funds that swap afterwards), and the initiator checks the signature and sends
-  it: the XBT comes back in minutes instead of at the 48 h locktime. Nobody taps
-  anything; the participant signs even while its app is locked (it uses the
-  swap key). If the participant's phone never comes back, the refund at the
-  locktime is still there.
-- **Locked wallet.** If the from-wallet is locked when funding is due, the
-  `Funder` returns nothing and the swap waits (with a "needs funding"
-  notification) until a later pass finds the wallet unlocked.
+The app no longer has swaps (removed in 0.8.0): no screens, engine, service or boot receiver. The `fortis-edge --swap`
+coordinator and the swap code in `wallet-core` still exist; see `crates/fortis-edge/README.md`. The edge token now lives in
+`data/InstallToken.kt` (same DataStore file and key as before, so existing installs keep their token).
 
 ## Timelock
 

@@ -6,7 +6,7 @@
 <title>Fortis Tech Labs — tools for Bitcoin self-custody</title>
 <meta name="description" content="Fortis Tech Labs builds self-custody software for Bitcoin. Our first app is Fortis Wallet, for Bitcoin XBT, Bitcoin BTC and Lightning.">
 <meta property="og:title" content="Fortis Wallet — non-custodial Bitcoin XBT and BTC">
-<meta property="og:description" content="A wallet for Bitcoin XBT, BTC and Lightning on both chains, with your keys on your phone, locked with your fingerprint. Swap BTC ↔ XBT person to person. Android, open source.">
+<meta property="og:description" content="A wallet for Bitcoin XBT, BTC and Lightning on both chains, with your keys on your phone, locked with your fingerprint. Quantum key warnings and replay protection. Android, open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fortistechlabs.com/">
 <meta property="og:image" content="https://fortistechlabs.com/og-wallet-2026-10.png">
@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="fortis: non-custodial wallet for Bitcoin XBT and BTC, locked with your fingerprint">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Fortis Wallet — non-custodial Bitcoin XBT and BTC">
-<meta name="twitter:description" content="A wallet for Bitcoin XBT, BTC and Lightning on both chains, with your keys on your phone, locked with your fingerprint. Swap BTC ↔ XBT person to person. Android, open source.">
+<meta name="twitter:description" content="A wallet for Bitcoin XBT, BTC and Lightning on both chains, with your keys on your phone, locked with your fingerprint. Quantum key warnings and replay protection. Android, open source.">
 <meta name="twitter:image" content="https://fortistechlabs.com/og-wallet-2026-10.png">
 <meta name="twitter:image:alt" content="fortis: non-custodial wallet for Bitcoin XBT and BTC, locked with your fingerprint">
 <link rel="icon" href="/icon.svg">
@@ -28,7 +28,6 @@
     <a class="brand" href="/"><img src="/icon.svg" alt=""> Fortis Tech Labs</a>
     <span class="links">
       <a href="#wallet">Wallet</a>
-      <a href="/swaps">Swaps</a>
       <a href="/lightning">Lightning</a>
       <a href="/timelock">Timelock</a>
       <a href="#features">Features</a>
@@ -58,7 +57,7 @@
         <p class="dim">A mobile wallet for Bitcoin XBT, Bitcoin BTC and Lightning on both chains, locked with your fingerprint. Your recovery phrase is generated on your phone, encrypted there, and never leaves it.</p>
         <ul>
           <li><strong>Locked with your fingerprint</strong> (or face, or device PIN): the key that opens the app is held in your phone's secure hardware and is released only when you unlock — one unlock opens every wallet</li>
-          <li><strong>Locks itself</strong> a minute after you leave it, and clears your keys from memory; swaps carry on in the background</li>
+          <li><strong>Locks itself</strong> a minute after you leave it, and clears your keys from memory</li>
           <li><strong>Asks again</strong> before it shows your recovery phrase or sends coins</li>
           <li>Your recovery phrase is <strong>encrypted on the phone</strong> (Argon2id + XChaCha20-Poly1305) and never sent anywhere</li>
           <li>Every screen is kept out of screenshots, screen recordings and the recent-apps view</li>
@@ -69,7 +68,8 @@
           <li>History with a tap-through to a block explorer; approximate value in USD, EUR or 28 other currencies</li>
           <li><strong>Lightning</strong> for both coins, each as a wallet of its own: <strong>BTC Lightning</strong> and <strong>XBT Lightning</strong> (<a href="/lightning">how it works</a>). Pay invoices, Lightning addresses, LNURL and BOLT12; get your own address, <code>you@fortis.cash</code> (<a href="/lightning#address">how addresses work</a>); get paid while the app is closed; move sats on-chain ⇄ Lightning; a history that itemises every fee</li>
           <li><strong>Help &amp; support</strong> in Settings, and a <em>Send to support</em> button on every error</li>
-          <li>Swap BTC ↔ XBT with other people — atomic and non-custodial (<a href="/swaps">how swaps work</a>)</li>
+          <li><strong>Quantum key check:</strong> warns when coins sit on an address whose public key is already on the chain (including through the same seed on the other chain), with a one-tap move to a fresh address — works for watch-only wallets too</li>
+          <li><strong>Split BTC and XBT</strong> that share one seed, so a transaction on one chain can't be replayed on the other; BTC sends carry replay protection by default</li>
           <li>A 0.5% fee (min 400&nbsp;sat) funds the backend — added as a transaction output, shown before you sign</li>
         </ul>
         <div class="dl">
@@ -163,8 +163,12 @@
     <p class="lead">The basics work the way you'd expect. These are the parts that don't.</p>
     <div class="grid">
       <div class="feature">
-        <h3>Swap BTC ↔ XBT, no middleman</h3>
-        <p>Trade one coin for the other with another person. Both sides lock their coins in a contract on chain: either both get paid, or both get their coins back. Nobody, us included, can take them. <a href="/swaps">How swaps work →</a></p>
+        <h3>Quantum key warnings</h3>
+        <p>An address hides its public key until the first spend; after that the key is public for good. Fortis scans your wallets, watch-only ones included, for coins on addresses that have already revealed their key. If the same seed spent on the other chain (BTC or XBT), it tells you that too. One tap moves the coins to a fresh address.</p>
+      </div>
+      <div class="feature">
+        <h3>Split a shared seed</h3>
+        <p>BTC and XBT from one recovery phrase hold the same keys on both chains, so a transaction on one can be replayed on the other. Split sends everything to a fresh address that is unused on both chains. XBT sends already use SIGHASH_UNIFIED, and BTC sends carry replay protection by default. <a href="/timelock">Timelock</a> and <a href="/lightning">Lightning</a> work as before.</p>
       </div>
       <div class="feature">
         <h3>Lightning you can reconcile</h3>

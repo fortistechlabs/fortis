@@ -8,7 +8,6 @@ one SVG, a few small JPEGs.
 site/
   index.html      →  https://fortistechlabs.com/          (Fortis Tech Labs)
   privacy.html    →  https://fortistechlabs.com/privacy   (Pages serves /privacy → /privacy.html)
-  swaps.html      →  https://fortistechlabs.com/swaps
   lightning.html  →  https://fortistechlabs.com/lightning
   timelock.html   →  https://fortistechlabs.com/timelock
   zapstore.html   →  https://fortistechlabs.com/zapstore

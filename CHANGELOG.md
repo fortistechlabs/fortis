@@ -2,6 +2,26 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.8.0 (49) — 2026-12-22
+
+- Swaps are removed from the app: the Swaps tab and the swap, refund and recovery screens are gone, along with the
+  background swap service and its boot receiver. If you have a swap still running from an earlier version, finish
+  or refund it with 0.7.22 first. Everything else in the app works as before.
+- New: Quantum key check. A wallet card now warns when coins sit on an address whose public key is already on the
+  chain (the address has been spent from before). It works for watch-only wallets too, and Settings → Quantum key
+  check scans every on-chain wallet at once.
+- New: when the same seed also exists as a BTC or XBT wallet on the other chain, the check includes keys spent on
+  the other chain, because the same key is public on both.
+- New: "Move to a fresh address" sends just the exposed coins to a new address of the same wallet, with no Fortis
+  fee. A watch-only wallet is told to move them from the wallet or device that holds the keys.
+- New: Split. For a BTC and an XBT wallet from one seed, one transaction sends everything to a fresh address that
+  is unused on both chains, so the two chains can no longer be mixed up by replaying a transaction. No Fortis fee.
+- BTC sends now carry replay protection by default (the checkbox on Send starts ticked). XBT sends already use
+  SIGHASH_UNIFIED.
+- Screen lock on the wallet cards is now a padlock icon instead of a text button.
+- Lightning: updated the Lightning library (LDK) to 0.2.9 with the XBT patches. The XBT regtest suite against an
+  LND node passes (14 of 14 scenarios).
+
 ## 0.7.22 (48) — 2026-12-05
 
 - Paying from your Fortis balance: Review now asks the server for the route first and shows the real routing fee

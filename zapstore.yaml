@@ -34,20 +34,21 @@ description: |
   Everything else:
 
   - Locked with your fingerprint (or face, or device PIN): the key that opens the app is held in your phone's secure hardware (StrongBox or the TEE) and is released only when you unlock - one unlock opens every wallet.
-  - Locks itself a minute after you leave it, and clears your keys from memory; swaps carry on in the background.
+  - Locks itself a minute after you leave it, and clears your keys from memory.
   - Asks again before it shows your recovery phrase or sends coins.
   - Your recovery phrase is encrypted on the phone (Argon2id + XChaCha20-Poly1305) and never sent anywhere.
   - Every screen is kept out of screenshots, screen recordings and the recent-apps view.
-  - Swap BTC <-> XBT with another person: atomic and non-custodial (on-chain HTLCs, nobody holds your coins in the middle). Post an offer, take one from the list, or swap privately by code; it runs in the background, a cancelled match releases your coins back within minutes, and "Find my swaps" recovers them from your phrase on a new phone.
+  - Quantum key check (new in 0.8): a wallet warns when coins sit on an address whose public key is already on the chain, including through the same seed on the other chain, and works for watch-only wallets too. One tap moves them to a fresh address. Settings -> Quantum key check scans every on-chain wallet.
+  - Split (new in 0.8): for a BTC and an XBT wallet from one seed, one transaction sends everything to a fresh address that is unused on both chains, so a transaction can't be replayed on the other chain.
   - Timelock: lock part of an on-chain BTC or XBT balance until a time you choose, from an hour to ten years. It's a Bitcoin Script on the chain itself, so nobody can spend those coins early, not you, not the app, not Fortis, and there is no early exit. A restored phrase finds your locks again. Details: https://fortistechlabs.com/timelock
   - 12- or 24-word BIP-39 phrase, BIP-84 native SegWit, optional passphrase.
   - Up to 10 named wallets, any mix of XBT and BTC, from the one phrase.
   - Send and receive with QR codes, a built-in camera scanner, or paste.
   - Fee presets or a custom sat/vB rate; "take the fees out of this amount"; sweep a whole balance.
   - History with a tap-through to a block explorer; approximate value in USD, EUR or 28 other currencies (Settings -> Currency).
-  - Use your own server: point BTC, XBT or both at your own Esplora / mempool server (Settings -> Your server), so your addresses, balances and history never reach fortis. It's checked before it's used, there's no silent fallback to anyone else's, and sends through it pay no service fee. Swaps still go through fortis.
+  - Use your own server: point BTC, XBT or both at your own Esplora / mempool server (Settings -> Your server), so your addresses, balances and history never reach fortis. It's checked before it's used, there's no silent fallback to anyone else's, and sends through it pay no service fee.
   - Connect a hardware wallet (Keystone, Passport, SeedSigner, Jade and others) as a view-only BTC wallet by scanning its account QR.
-  - Cross-chain replay protection: SIGHASH_UNIFIED on every XBT send (automatic), plus an optional oversized OP_RETURN on BTC sends.
+  - Cross-chain replay protection: SIGHASH_UNIFIED on every XBT send (automatic), plus an oversized OP_RETURN on BTC sends (on by default since 0.8, optional per send).
   - Extra entropy from your hands: shake the phone, scribble on screen, or CPU-timing jitter, folded into the seed.
   - In 75 languages, picked in Settings or following your phone.
   - Help & support in Settings, and a "Send to support" button on every error.
@@ -76,6 +77,4 @@ images:
   - https://fortistechlabs.com/img/android-receive-30ad35e6.jpg
   - https://fortistechlabs.com/img/android-history-f39583be.jpg
   - https://fortistechlabs.com/img/android-move-c00c3854.jpg
-  - https://fortistechlabs.com/img/swaps/swaps.jpg
-  - https://fortistechlabs.com/img/swaps/funded.jpg
-  - https://fortistechlabs.com/img/swaps/done.jpg
+  - https://fortistechlabs.com/img/android-lnaddr-xbt-bdb5c4ba.jpg
