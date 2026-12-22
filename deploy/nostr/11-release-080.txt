@@ -1,0 +1,9 @@
+Fortis Wallet 0.8 is out.
+
+New: a quantum key check. If coins sit on an address whose public key is already on the chain, because it has been spent from before, the wallet card now says so. It works for watch-only wallets too, and Settings has a scan for every wallet at once. One tap moves those coins to a fresh address.
+
+BTC sends now carry replay protection by default. Swaps are gone from the app: nobody was using them.
+
+https://github.com/fortistechlabs/fortis/releases/tag/v0.8.2
+
+#bitcoin #xbt #quantum #lightning

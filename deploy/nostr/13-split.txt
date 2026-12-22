@@ -1,0 +1,9 @@
+If you run BTC and XBT from the same seed, you hold the same keys, and the same coins, on both chains. Spend on one and the transaction can be replayed on the other.
+
+Fortis 0.8 adds Split. One transaction sends everything to a fresh address that is unused on both chains. XBT sends already use SIGHASH_UNIFIED, and BTC sends now carry an oversized OP_RETURN by default, so each transaction is valid on one chain only.
+
+It also checks across chains: a key spent on BTC is public on XBT too, and the wallet tells you.
+
+https://github.com/fortistechlabs/fortis/releases/tag/v0.8.2
+
+#bitcoin #xbt #replayprotection

@@ -1,0 +1,9 @@
+Fortis Wallet 0.8.2 is out.
+
+Zeros are now slashed everywhere in the app, so a 0 is no longer mistaken for an 8 in balances, amounts, history and addresses.
+
+Also since 0.8.1: the Split card appears only when your wallet holds coins that also exist on the same seed's wallet on the other chain.
+
+https://github.com/fortistechlabs/fortis/releases/tag/v0.8.2
+
+#bitcoin #xbt

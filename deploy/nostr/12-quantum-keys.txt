@@ -1,0 +1,9 @@
+An address hides your public key until the first time you spend from it. After that the key is public for good.
+
+That matters if quantum computers ever break ECDSA: coins sitting on an address that has already spent are the easy targets. Fortis now scans your wallets, watch-only ones included, and tells you which addresses hold coins and have already shown their key.
+
+A fresh address hides its key again until its first spend. That is a smaller exposure, not immunity. It is still an ordinary ECDSA key.
+
+https://github.com/fortistechlabs/fortis/releases/tag/v0.8.2
+
+#bitcoin #xbt #quantum
