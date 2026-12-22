@@ -2484,7 +2484,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun planPayment(
         to: String, amountSat: Long, sweep: Boolean,
         feerateOverride: Long?, confTarget: Int, replayProtect: Boolean,
-        feeFromAmount: Boolean,
+        feeFromAmount: Boolean, noCommission: Boolean = false,
     ) {
         require(sweep || amountSat > 0L) { str(R.string.error_enter_amount) }
         val to = to.trim()
@@ -2500,7 +2500,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val opReturn = if (replayProtect && c.chain == "btc" && !sweep)
             com.fortis.wallet.wallet.randomBytes(100) else null
         // From the backend now: the screen's status can be empty for a moment after unlocking.
-        val serviceFee = (b.servicePricing() ?: status?.pricing)?.let {
+        val serviceFee = if (noCommission) null else (b.servicePricing() ?: status?.pricing)?.let {
             uniffi.wallet_ffi.ServiceFee(it.address, it.bps.toUInt(), it.floorSat.toULong(), it.capSat.toULong())
         }
         val plan = if (sweep) s.view.planSweep(utxos, to, feerate.toULong(), 1u, serviceFee)
@@ -2606,7 +2606,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Quantum-exposed coins (their address already revealed its key): plan sweeping just those to this
-     *  wallet's next fresh receive address. The review sheet then signs and sends it as any payment. */
+     *  wallet's next fresh receive address, with no service commission (it is a move to yourself). The review sheet then signs and sends it as any payment. */
     fun moveExposedCoins() {
         val ex = balances?.exposure?.takeIf { it.any } ?: return
         if (reviewing) return
@@ -2617,7 +2617,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 val to = s.receiveAddress(c.nextReceive).address
                 setCoinChoice(ex.coinKeys, ex.sat)
                 try {
-                    planPayment(to, 0L, true, null, 6, false, false)
+                    planPayment(to, 0L, true, null, 6, false, false, noCommission = true)
                 } finally {
                     clearCoinControl() // the choice was only for this plan
                 }
