@@ -207,6 +207,8 @@
     <string name="wallet_none_open">No wallet open</string>
     <string name="wallet_choose">Choose a wallet</string>
     <string name="wallet_key_exposed">Quantum risk: %1$d address(es) holding %2$s %3$s have already revealed their public key. Send those coins to a fresh address.</string>
+    <string name="wallet_key_exposed_cross">Quantum risk: %1$d address(es) holding %2$s %3$s were spent from on the other chain (same seed), so their public key is exposed here too. Use Split to move them to a fresh address.</string>
+    <string name="wallet_key_exposed_cross_watch">Quantum risk: %1$d address(es) holding %2$s %3$s were spent from on the other chain (same seed), so their public key is exposed here too. This wallet is watch-only: move those coins from the wallet or device that holds the keys.</string>
     <string name="wallet_key_exposed_move">Move to a fresh address</string>
     <string name="exposure_title">Quantum key check</string>
     <string name="exposure_body">Looks through every on-chain wallet, watch-only ones included, for coins on addresses that have already revealed their public key.</string>

@@ -1119,6 +1119,17 @@ private fun WalletTab(vm: WalletViewModel) {
                         stringResource(R.string.wallet_key_exposed, b.exposure.addresses, fmt(b.exposure.sat), unit),
                         style = FxType.fiatSmall, color = Fx.warn,
                     )
+                    // The same seed's wallet on the other chain spent from these addresses, so their key is public here too.
+                    androidx.compose.runtime.LaunchedEffect(c.id, b?.exposure) { vm.refreshCrossExposure() }
+                    vm.crossExposureHere?.takeIf { it.any && b != null }?.let { x ->
+                        Text(
+                            stringResource(
+                                if (c.watchOnly && !c.hardware) R.string.wallet_key_exposed_cross_watch else R.string.wallet_key_exposed_cross,
+                                x.addresses, fmt(x.sat), unit,
+                            ),
+                            style = FxType.fiatSmall, color = Fx.warn,
+                        )
+                    }
                     if (b != null && b.exposure.any && (!c.watchOnly || c.hardware)) {
                         TextButton({ vm.moveExposedCoins() }) {
                             Text(stringResource(R.string.wallet_key_exposed_move), color = Fx.signal)

@@ -2605,6 +2605,33 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Coins here whose key was spent on the same seed's wallet on the other chain (null = not checked / none). */
+    var crossExposureHere by mutableStateOf<KeyExposure?>(null); private set
+
+    /** Checks the active wallet against its same-seed sibling on the other chain, for the wallet card. */
+    fun refreshCrossExposure() {
+        val c = config ?: return
+        val own = balances?.exposure ?: return
+        val me = c.id
+        crossExposureHere = null // never show another wallet's result while this one is checked
+        viewModelScope.launch {
+            val res = runCatching {
+                val mySess = session ?: return@runCatching null
+                val seedId = withContext(Dispatchers.Default) { mySess.view.addressAt(0u, 0u).scriptPubkeyHex }
+                var acc = KeyExposure()
+                for (w in wallets.filter { !it.isLightning && it.id != me && it.chain != c.chain }) {
+                    val sess = withContext(Dispatchers.Default) { ensureSession(w.id, quiet = true) } ?: continue
+                    if (withContext(Dispatchers.Default) { sess.view.addressAt(0u, 0u).scriptPubkeyHex } != seedId) continue
+                    val other = overviewBackend(w, sess).balances().exposure
+                    val e = crossExposure(own, other)
+                    acc = KeyExposure(acc.addresses + e.addresses, acc.sat + e.sat)
+                }
+                acc
+            }.getOrNull()
+            if (config?.id == me) crossExposureHere = res
+        }
+    }
+
     /** Quantum-exposed coins (their address already revealed its key): plan sweeping just those to this
      *  wallet's next fresh receive address, with no service commission (it is a move to yourself). The review sheet then signs and sends it as any payment. */
     fun moveExposedCoins() {
