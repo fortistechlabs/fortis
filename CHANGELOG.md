@@ -2,6 +2,12 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## 0.8.1 (50) — 2026-12-22
+
+- Split: the card on a BTC or XBT wallet now shows only when the wallet holds coins that also exist on the same
+  seed's wallet on the other chain (the same transaction output on both). Before, it showed for any wallet with a
+  same-seed sibling, even one with no balance or with coins that exist on one chain only.
+
 ## 0.8.0 (49) — 2026-12-22
 
 - Swaps are removed from the app: the Swaps tab and the swap, refund and recovery screens are gone, along with the

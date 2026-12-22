@@ -1,9 +1,9 @@
 {
-  "versionCode": 49,
-  "versionName": "0.8.0",
+  "versionCode": 50,
+  "versionName": "0.8.1",
   "url": "https://github.com/fortistechlabs/fortis/releases/latest/download/fortis-wallet.apk",
-  "releaseNotesUrl": "https://github.com/fortistechlabs/fortis/releases/tag/v0.8.0",
-  "sha256": "f7fa93e62153d98375c71383c8fa60240c4fe59e5573fe2f0a414fab35561368",
+  "releaseNotesUrl": "https://github.com/fortistechlabs/fortis/releases/tag/v0.8.1",
+  "sha256": "3f65d24aab2ebde671f02f814a0794b85d0fa9cf1df1c3bcb906c9013920c331",
   "certSha256": "161ab93fd57121996ae08efdb48275dfd4ae559bcb106412fbc450791b94cd48",
   "minSdk": 26,
   "applicationId": "com.fortistechlabs.wallet"
