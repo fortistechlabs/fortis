@@ -7,6 +7,8 @@
     <!-- Lightning push: "Incoming Lightning payment" notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- BitBox02 over a USB cable -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".FortisApplication"
