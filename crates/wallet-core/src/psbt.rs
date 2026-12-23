@@ -96,6 +96,30 @@ pub fn build_unsigned_psbt(
     Ok(psbt)
 }
 
+/// Make a PSBT from [`build_unsigned_psbt`] signable by a hardware wallet: attach each input's full
+/// previous transaction (the device checks amounts against it) and name the device as the owner of
+/// every key origin — the wallet may have been imported without a fingerprint.
+pub fn prepare_for_hardware(psbt_base64: &str, fingerprint: Fingerprint, prev_txs: &[Transaction]) -> Result<String> {
+    let mut psbt: Psbt = psbt_base64.trim().parse().map_err(psbt_err)?;
+    for (i, (txin, input)) in psbt.unsigned_tx.input.iter().zip(&mut psbt.inputs).enumerate() {
+        let outpoint = txin.previous_output;
+        let prev = prev_txs
+            .iter()
+            .find(|tx| tx.compute_txid() == outpoint.txid)
+            .ok_or_else(|| WalletError::InvalidInput(format!("input {i}: previous transaction missing")))?;
+        if input.witness_utxo.is_none() || prev.output.get(outpoint.vout as usize) != input.witness_utxo.as_ref() {
+            return Err(WalletError::InvalidInput(format!("input {i}: previous transaction does not match")));
+        }
+        input.non_witness_utxo = Some(prev.clone());
+    }
+    let inputs = psbt.inputs.iter_mut().map(|i| &mut i.bip32_derivation);
+    let outputs = psbt.outputs.iter_mut().map(|o| &mut o.bip32_derivation);
+    for (fp, _) in inputs.chain(outputs).flat_map(BTreeMap::values_mut) {
+        *fp = fingerprint;
+    }
+    Ok(psbt.to_string())
+}
+
 /// One output an imported PSBT pays that isn't recognised as this wallet's own
 /// change — i.e. something to show the user before they sign.
 pub struct PsbtDestination {
@@ -692,5 +716,63 @@ mod tests {
         sig.sighash_type = bitcoin::sighash::EcdsaSighashType::None;
         psbt.inputs[0].partial_sigs.insert(pubkey, sig);
         assert!(finalize_externally_signed_psbt(&params, &psbt.to_string()).is_err());
+    }
+
+    // --- prepare_for_hardware ---
+
+    /// A plan funded by a real previous transaction, with a service fee and an OP_RETURN:
+    /// `(unsigned PSBT, the previous transaction)`.
+    fn hardware_fixture() -> (String, Transaction) {
+        let (key, params) = seeded(11);
+        let mut view = funded_view(&key, &params);
+        let spk = view.address_at(0, 0).unwrap().script_pubkey();
+        let prev = Transaction {
+            version: bitcoin::transaction::Version::TWO,
+            lock_time: bitcoin::absolute::LockTime::ZERO,
+            input: vec![bitcoin::TxIn::default()],
+            output: vec![TxOut { value: Amount::from_sat(1_000_000), script_pubkey: spk.clone() }],
+        };
+        let u = Utxo {
+            outpoint: OutPoint::new(prev.compute_txid(), 0),
+            value: Amount::from_sat(1_000_000),
+            script_pubkey: spk,
+            confirmations: 6,
+            derivation_index: 0,
+            is_change: false,
+        };
+        let outs = vec![
+            TxOut { value: Amount::from_sat(100_000), script_pubkey: dest() },
+            crate::wallet::op_return_output(&[7; 100]).unwrap(),
+        ];
+        let sf = ServiceFee { fee_spk: dest(), bps: 50, floor_sat: 400, cap_sat: 10_000 };
+        let plan = view.plan_payment(&[u], outs, 5, 1, Some(&sf), false).unwrap();
+        assert!(plan.change.is_some() && plan.service_fee.is_some());
+        let psbt = build_unsigned_psbt(&params, view.xpub(), 0, Fingerprint::default(), &plan).unwrap();
+        (psbt.to_string(), prev)
+    }
+
+    #[test]
+    fn prepare_attaches_prev_tx_and_sets_fingerprint() {
+        let (b64, prev) = hardware_fixture();
+        let fp = Fingerprint::from([1, 2, 3, 4]);
+        let out: Psbt = prepare_for_hardware(&b64, fp, std::slice::from_ref(&prev)).unwrap().parse().unwrap();
+        assert_eq!(out.inputs[0].non_witness_utxo.as_ref().unwrap(), &prev);
+        assert!(out.inputs[0].bip32_derivation.values().all(|(f, _)| *f == fp));
+        assert!(out.outputs.iter().flat_map(|o| o.bip32_derivation.values()).all(|(f, _)| *f == fp));
+        assert_eq!(out.outputs.iter().filter(|o| !o.bip32_derivation.is_empty()).count(), 1); // change only
+    }
+
+    #[test]
+    fn prepare_rejects_a_missing_prev_tx() {
+        let (b64, _) = hardware_fixture();
+        assert!(prepare_for_hardware(&b64, Fingerprint::default(), &[]).is_err());
+    }
+
+    #[test]
+    fn prepare_rejects_a_prev_tx_that_disagrees_with_witness_utxo() {
+        let (b64, prev) = hardware_fixture();
+        let mut psbt: Psbt = b64.parse().unwrap();
+        psbt.inputs[0].witness_utxo.as_mut().unwrap().value += Amount::from_sat(1);
+        assert!(prepare_for_hardware(&psbt.to_string(), Fingerprint::default(), &[prev]).is_err());
     }
 }
