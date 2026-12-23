@@ -7,6 +7,9 @@
 
 uniffi::setup_scaffolding!();
 
+mod bitbox;
+pub use bitbox::*;
+
 mod swap;
 pub use swap::*;
 
