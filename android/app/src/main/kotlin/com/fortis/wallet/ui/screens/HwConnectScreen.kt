@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +70,7 @@ fun HwConnectScreen(vm: WalletViewModel) {
 
         val account = found
         if (account == null) {
+            PrimaryButton(stringResource(R.string.hw_connect_bitbox), working = vm.bitboxBusy) { vm.connectBitBox(name) }
             ContinuousQrScanner(
                 ::onFrame,
                 Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(Fx.r)),
@@ -94,6 +97,7 @@ fun HwConnectScreen(vm: WalletViewModel) {
             }
         }
         ErrorText(vm.error)
+        BitBoxDialog(vm)
         Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2)) {
             GhostButton(stringResource(R.string.action_back), Modifier.weight(1f)) { vm.cancelOnboard() }
             PrimaryButton(
@@ -110,6 +114,27 @@ fun HwConnectScreen(vm: WalletViewModel) {
             }
         }
     }
+}
+
+/** While a BitBox call is under way: the pairing code if it asks for one, and a way out. */
+@Composable
+fun BitBoxDialog(vm: WalletViewModel) {
+    if (!vm.bitboxBusy) return
+    val code = vm.bitboxCode
+    AlertDialog(
+        onDismissRequest = {}, // only Cancel stops it: a stray tap must not
+        containerColor = Fx.panel,
+        title = { Text("BitBox", color = Fx.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Fx.s3)) {
+                Text(stringResource(if (code != null) R.string.bitbox_code else R.string.bitbox_follow), color = Fx.textDim)
+                code?.let { Text(it, style = FxType.amount, color = Fx.text) }
+            }
+        },
+        confirmButton = {
+            TextButton({ vm.cancelBitBox() }) { Text(stringResource(R.string.action_cancel), color = Fx.signal) }
+        },
+    )
 }
 
 /** Shown once, right after a hardware wallet is added: open the same addresses

@@ -2,6 +2,11 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## Unreleased
+
+- BitBox02: connect it with a USB cable and send BTC, signing on the device. A hardware wallet added earlier by QR
+  code or pasted key can sign too, when the BitBox holds the same account. XBT stays view-only.
+
 ## 0.8.2 (51) — 2026-12-22
 
 - Numbers and text now use a slashed zero, so a 0 is no longer mistaken for an 8. It applies to balances, amounts,

@@ -197,7 +197,7 @@
     <string name="onboard_watch">Observar um endereço (sem chave de gasto)</string>
     <string name="onboard_hardware">Conectar uma carteira de hardware</string>
     <string name="hw_title">Conectar uma carteira de hardware</string>
-    <string name="hw_body">No seu dispositivo, mostre a chave pública da conta Bitcoin como código QR — a conta Native SegWit (BIP-84) — e aponte a câmera para ela. Códigos QR animados também funcionam. O fortis pode ver o saldo e o histórico desta carteira, mas nunca pode gastar dela.</string>
+    <string name="hw_body">No seu dispositivo, mostre a chave pública da conta Bitcoin como código QR — a conta Native SegWit (BIP-84) — e aponte a câmera para ela. Códigos QR animados também funcionam. O fortis pode ver o saldo e o histórico desta carteira.</string>
     <string name="hw_scan_progress">Lendo… %1$d%%</string>
     <string name="hw_found">Dispositivo %1$s · %2$s</string>
     <string name="hw_found_bare">Chave da conta encontrada</string>
@@ -211,7 +211,16 @@
     <string name="hw_offer_xbt_body">Os endereços do seu dispositivo também podem ter XBT. O fortis pode mostrar isso em uma carteira XBT somente leitura com os mesmos endereços.</string>
     <string name="hw_offer_xbt_yes">Abrir carteira XBT</string>
     <string name="action_not_now">Agora não</string>
-    <string name="hw_btc_view_only">Somente leitura por enquanto — enviar com sua carteira de hardware ainda não é suportado.</string>
+    <string name="hw_btc_bitbox">Os envios são assinados na sua BitBox, conectada por cabo USB. Outras carteiras de hardware continuam apenas para visualização.</string>
+    <string name="hw_connect_bitbox">Conectar BitBox</string>
+    <string name="bitbox_sign">Assinar na BitBox</string>
+    <string name="bitbox_follow">Siga as instruções na sua BitBox.</string>
+    <string name="bitbox_code">Confira se a sua BitBox mostra este código de pareamento e confirme nela.</string>
+    <string name="bitbox_busy">A BitBox já está em uso.</string>
+    <string name="bitbox_no_psbt">Não foi possível preparar este pagamento para a BitBox.</string>
+    <string name="bitbox_declined">Cancelado. Nada foi assinado nem enviado.</string>
+    <string name="bitbox_not_connected">Não foi possível acessar a BitBox. Conecte-a com um cabo USB, permita o acesso e feche outros apps que a estejam usando.</string>
+    <string name="bitbox_wrong_device">Esta BitBox tem outra conta. Confira o dispositivo e a frase secreta.</string>
     <string name="hw_xbt_view_only">Somente leitura — sua carteira de hardware não pode assinar transações XBT.</string>
     <string name="watch_title">Observar um endereço</string>
     <string name="watch_body">Cole uma chave pública estendida (xpub) de nível de conta. Ela só permite ver os endereços, o saldo e o histórico desta carteira — nunca gastar dela.</string>

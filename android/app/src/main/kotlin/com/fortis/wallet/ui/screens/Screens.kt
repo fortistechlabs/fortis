@@ -72,6 +72,8 @@ import com.fortis.wallet.NavTab
 import com.fortis.wallet.PlanPreview
 import com.fortis.wallet.R
 import com.fortis.wallet.WalletViewModel
+import com.fortis.wallet.canSignWithBitBox
+import com.fortis.wallet.sendNeedsAuth
 import com.fortis.wallet.data.FIAT_CODES
 import com.fortis.wallet.data.defaultFiat
 import com.fortis.wallet.data.fiatLabel
@@ -1131,7 +1133,7 @@ private fun WalletTab(vm: WalletViewModel) {
                             style = FxType.fiatSmall, color = Fx.warn,
                         )
                     }
-                    if (b != null && b.exposure.any && (!c.watchOnly || c.hardware)) {
+                    if (b != null && b.exposure.any && (!c.watchOnly || canSignWithBitBox(c))) {
                         TextButton({ vm.moveExposedCoins() }) {
                             Text(stringResource(R.string.wallet_key_exposed_move), color = Fx.signal)
                         }
@@ -1198,8 +1200,8 @@ private fun WalletTab(vm: WalletViewModel) {
             }
         }
         if (c.hardware) Text(
-            stringResource(if (c.chain == "xbt") R.string.hw_xbt_view_only else R.string.hw_btc_view_only),
-            style = FxType.meta, color = Fx.warn,
+            stringResource(if (canSignWithBitBox(c)) R.string.hw_btc_bitbox else R.string.hw_xbt_view_only),
+            style = FxType.meta, color = if (canSignWithBitBox(c)) Fx.textDim else Fx.warn,
         )
         // A BTC or XBT wallet whose seed also runs a wallet on the other chain: the same keys and coins exist on both.
         val otherChain = if (c.chain == "btc") "xbt" else "btc"
@@ -1223,6 +1225,7 @@ private fun WalletTab(vm: WalletViewModel) {
             com.fortis.wallet.lightning.lightningChainForOnchain(c.chain)?.let { lightningWalletOf(vm.wallets, it) } != null
         val canLock = vm.timelockOffered(c)
         val tabKeys = when {
+            canSignWithBitBox(c) -> listOf("receive", "send", "history")
             c.watchOnly -> listOf("receive", "history")
             canMove -> listOf("receive", "send", "move", "history")
             else -> listOf("receive", "send", "history")
@@ -1798,9 +1801,16 @@ private fun ConfirmSheet(vm: WalletViewModel, p: PlanPreview, unit: String) {
                 GhostButton(stringResource(R.string.action_cancel), Modifier.weight(1f), enabled = !vm.sending) {
                     if (!vm.sending) vm.cancelPending()
                 }
-                PrimaryButton(stringResource(R.string.action_sign_send), Modifier.weight(1f), working = vm.sending) {
-                    gate.require(vm, gateAct, gateScope) { vm.confirmSend() }
+                val c = vm.config
+                val onDevice = c != null && canSignWithBitBox(c)
+                PrimaryButton(
+                    stringResource(if (onDevice) R.string.bitbox_sign else R.string.action_sign_send),
+                    Modifier.weight(1f), working = vm.sending,
+                ) {
+                    if (c != null && !sendNeedsAuth(c, vm.settingUp)) vm.confirmSend()
+                    else gate.require(vm, gateAct, gateScope) { vm.confirmSend() }
                 }
+                BitBoxDialog(vm)
             }
         }
     }

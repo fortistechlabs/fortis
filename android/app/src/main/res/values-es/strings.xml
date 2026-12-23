@@ -197,7 +197,7 @@
     <string name="onboard_watch">Vigilar una dirección (sin clave para gastar)</string>
     <string name="onboard_hardware">Conectar un monedero de hardware</string>
     <string name="hw_title">Conectar un monedero de hardware</string>
-    <string name="hw_body">En tu dispositivo, muestra la clave pública de la cuenta de Bitcoin como código QR —la cuenta Native SegWit (BIP-84)— y apunta la cámara hacia ella. Los códigos QR animados también funcionan. fortis puede ver el saldo y el historial de este monedero, pero nunca puede gastar de él.</string>
+    <string name="hw_body">En tu dispositivo, muestra la clave pública de la cuenta de Bitcoin como código QR —la cuenta Native SegWit (BIP-84)— y apunta la cámara hacia ella. Los códigos QR animados también funcionan. fortis puede ver el saldo y el historial de este monedero.</string>
     <string name="hw_scan_progress">Escaneando… %1$d%%</string>
     <string name="hw_found">Dispositivo %1$s · %2$s</string>
     <string name="hw_found_bare">Clave de cuenta encontrada</string>
@@ -211,7 +211,16 @@
     <string name="hw_offer_xbt_body">Las direcciones de tu dispositivo también pueden tener XBT. fortis puede mostrarlo en un monedero XBT de solo lectura con las mismas direcciones.</string>
     <string name="hw_offer_xbt_yes">Abrir monedero XBT</string>
     <string name="action_not_now">Ahora no</string>
-    <string name="hw_btc_view_only">Solo lectura por ahora: aún no se puede enviar con tu monedero de hardware.</string>
+    <string name="hw_btc_bitbox">Los envíos se firman en tu BitBox, conectada con un cable USB. Los demás monederos hardware siguen siendo de solo lectura.</string>
+    <string name="hw_connect_bitbox">Conectar BitBox</string>
+    <string name="bitbox_sign">Firmar en la BitBox</string>
+    <string name="bitbox_follow">Sigue las instrucciones de tu BitBox.</string>
+    <string name="bitbox_code">Comprueba que tu BitBox muestra este código de emparejamiento y confírmalo en ella.</string>
+    <string name="bitbox_busy">La BitBox ya está en uso.</string>
+    <string name="bitbox_no_psbt">No se ha podido preparar este pago para la BitBox.</string>
+    <string name="bitbox_declined">Cancelado. No se ha firmado ni enviado nada.</string>
+    <string name="bitbox_not_connected">No se puede acceder a la BitBox. Conéctala con un cable USB, permite el acceso y cierra otras apps que la estén usando.</string>
+    <string name="bitbox_wrong_device">Esta BitBox tiene otra cuenta. Comprueba el dispositivo y la frase de contraseña.</string>
     <string name="hw_xbt_view_only">Solo lectura: tu monedero de hardware no puede firmar transacciones XBT.</string>
     <string name="watch_title">Vigilar una dirección</string>
     <string name="watch_body">Pega una clave pública extendida (xpub) de nivel de cuenta. Solo permite ver las direcciones, el saldo y el historial de este monedero; nunca permite gastar de él.</string>

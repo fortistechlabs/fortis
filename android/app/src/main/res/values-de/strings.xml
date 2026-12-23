@@ -197,7 +197,7 @@
     <string name="onboard_watch">Adresse beobachten (ohne Signaturschlüssel)</string>
     <string name="onboard_hardware">Hardware-Wallet verbinden</string>
     <string name="hw_title">Hardware-Wallet verbinden</string>
-    <string name="hw_body">Lass dein Gerät den öffentlichen Schlüssel des Bitcoin-Kontos als QR-Code anzeigen – das Native-SegWit-Konto (BIP-84) – und richte die Kamera darauf. Animierte QR-Codes funktionieren auch. fortis sieht Guthaben und Verlauf dieser Wallet, kann aber nie davon ausgeben.</string>
+    <string name="hw_body">Lass dein Gerät den öffentlichen Schlüssel des Bitcoin-Kontos als QR-Code anzeigen – das Native-SegWit-Konto (BIP-84) – und richte die Kamera darauf. Animierte QR-Codes funktionieren auch. fortis sieht Guthaben und Verlauf dieser Wallet.</string>
     <string name="hw_scan_progress">Scannen… %1$d%%</string>
     <string name="hw_found">Gerät %1$s · %2$s</string>
     <string name="hw_found_bare">Kontoschlüssel gefunden</string>
@@ -211,7 +211,16 @@
     <string name="hw_offer_xbt_body">Die Adressen deines Geräts können auch XBT enthalten. fortis kann sie in einer reinen Ansichts-XBT-Wallet mit denselben Adressen anzeigen.</string>
     <string name="hw_offer_xbt_yes">XBT-Wallet öffnen</string>
     <string name="action_not_now">Nicht jetzt</string>
-    <string name="hw_btc_view_only">Vorerst nur Ansicht – Senden mit deiner Hardware-Wallet wird noch nicht unterstützt.</string>
+    <string name="hw_btc_bitbox">Zahlungen werden auf deiner BitBox signiert, per USB-Kabel angeschlossen. Andere Hardware-Wallets bleiben nur zur Ansicht.</string>
+    <string name="hw_connect_bitbox">BitBox verbinden</string>
+    <string name="bitbox_sign">Auf der BitBox signieren</string>
+    <string name="bitbox_follow">Folge den Anweisungen auf deiner BitBox.</string>
+    <string name="bitbox_code">Prüfe, ob deine BitBox diesen Kopplungscode anzeigt, und bestätige ihn dort.</string>
+    <string name="bitbox_busy">Die BitBox wird bereits verwendet.</string>
+    <string name="bitbox_no_psbt">Diese Zahlung konnte nicht für die BitBox vorbereitet werden.</string>
+    <string name="bitbox_declined">Abgebrochen. Nichts wurde signiert oder gesendet.</string>
+    <string name="bitbox_not_connected">Die BitBox ist nicht erreichbar. Schließe sie per USB-Kabel an, erlaube den Zugriff und schließe andere Apps, die sie verwenden.</string>
+    <string name="bitbox_wrong_device">Diese BitBox enthält ein anderes Konto. Prüfe das Gerät und die Passphrase.</string>
     <string name="hw_xbt_view_only">Nur Ansicht – deine Hardware-Wallet kann keine XBT-Transaktionen signieren.</string>
     <string name="watch_title">Adresse beobachten</string>
     <string name="watch_body">Füge einen erweiterten öffentlichen Schlüssel (xpub) auf Kontoebene ein. Damit sind nur die Adressen, das Guthaben und der Verlauf dieser Wallet sichtbar – ausgeben lässt sich damit nie etwas.</string>

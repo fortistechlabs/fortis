@@ -197,7 +197,7 @@
     <string name="onboard_watch">Surveiller une adresse (sans clé de dépense)</string>
     <string name="onboard_hardware">Connecter un portefeuille matériel</string>
     <string name="hw_title">Connecter un portefeuille matériel</string>
-    <string name="hw_body">Sur votre appareil, affichez la clé publique du compte Bitcoin sous forme de QR code — le compte Native SegWit (BIP-84) — et pointez la caméra dessus. Les QR codes animés fonctionnent aussi. fortis peut voir le solde et l’historique de ce portefeuille, mais ne peut jamais en dépenser les fonds.</string>
+    <string name="hw_body">Sur votre appareil, affichez la clé publique du compte Bitcoin sous forme de QR code — le compte Native SegWit (BIP-84) — et pointez la caméra dessus. Les QR codes animés fonctionnent aussi. fortis peut voir le solde et l’historique de ce portefeuille.</string>
     <string name="hw_scan_progress">Analyse… %1$d%%</string>
     <string name="hw_found">Appareil %1$s · %2$s</string>
     <string name="hw_found_bare">Clé de compte trouvée</string>
@@ -211,7 +211,16 @@
     <string name="hw_offer_xbt_body">Les adresses de votre appareil peuvent aussi détenir des XBT. fortis peut les afficher dans un portefeuille XBT en lecture seule avec les mêmes adresses.</string>
     <string name="hw_offer_xbt_yes">Ouvrir le portefeuille XBT</string>
     <string name="action_not_now">Pas maintenant</string>
-    <string name="hw_btc_view_only">Lecture seule pour l’instant — l’envoi avec votre portefeuille matériel n’est pas encore pris en charge.</string>
+    <string name="hw_btc_bitbox">Les envois sont signés sur votre BitBox, branchée avec un câble USB. Les autres portefeuilles matériels restent en lecture seule.</string>
+    <string name="hw_connect_bitbox">Connecter une BitBox</string>
+    <string name="bitbox_sign">Signer sur la BitBox</string>
+    <string name="bitbox_follow">Suivez les instructions sur votre BitBox.</string>
+    <string name="bitbox_code">Vérifiez que votre BitBox affiche ce code d’appairage, puis confirmez-le dessus.</string>
+    <string name="bitbox_busy">La BitBox est déjà en cours d’utilisation.</string>
+    <string name="bitbox_no_psbt">Impossible de préparer ce paiement pour la BitBox.</string>
+    <string name="bitbox_declined">Annulé. Rien n’a été signé ni envoyé.</string>
+    <string name="bitbox_not_connected">Impossible de joindre la BitBox. Branchez-la avec un câble USB, autorisez l’accès et fermez les autres applications qui l’utilisent.</string>
+    <string name="bitbox_wrong_device">Cette BitBox contient un autre compte. Vérifiez l’appareil et la phrase secrète.</string>
     <string name="hw_xbt_view_only">Lecture seule — votre portefeuille matériel ne peut pas signer de transactions XBT.</string>
     <string name="watch_title">Surveiller une adresse</string>
     <string name="watch_body">Collez une clé publique étendue (xpub) de niveau compte. Elle permet seulement de voir les adresses, le solde et l’historique de ce portefeuille — jamais d’en dépenser les fonds.</string>

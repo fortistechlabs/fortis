@@ -91,7 +91,9 @@ wallet (`ui/screens/HwConnectScreen.kt`): its BIP-84 account key arrives as text
 or a BC-UR QR code — animated ones via `ui/MultiScan.kt`'s continuous scanner —
 and is parsed and checked in Rust (`wallet-core/src/account_import.rs`, bound as
 `importAccount` / `UrAccountScanner`); the BTC watch-only wallet it creates
-is offered as an XBT twin too.
+is offered as an XBT twin too. A BitBox02 plugged in with a USB cable can be
+connected directly and signs BTC sends (`hw/BitBoxUsbLink.kt` moves the HID
+reports; `wallet-ffi/src/bitbox.rs` does the rest with the `bitbox-api` crate).
 
 ## Swaps (removed)
 

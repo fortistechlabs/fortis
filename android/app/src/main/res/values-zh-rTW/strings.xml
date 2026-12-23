@@ -196,7 +196,7 @@
     <string name="onboard_watch">觀察地址（無支出金鑰）</string>
     <string name="onboard_hardware">連接硬體錢包</string>
     <string name="hw_title">連接硬體錢包</string>
-    <string name="hw_body">在你的裝置上，以 QR 碼顯示比特幣帳戶的公鑰——原生隔離見證（BIP-84）帳戶——並用相機對準它。動態 QR 碼也可以。fortis 能看到這個錢包的餘額和紀錄，但永遠無法從中花費。</string>
+    <string name="hw_body">在你的裝置上，以 QR 碼顯示比特幣帳戶的公鑰——原生隔離見證（BIP-84）帳戶——並用相機對準它。動態 QR 碼也可以。fortis 能看到這個錢包的餘額和紀錄。</string>
     <string name="hw_scan_progress">掃描中… %1$d%%</string>
     <string name="hw_found">裝置 %1$s · %2$s</string>
     <string name="hw_found_bare">已找到帳戶金鑰</string>
@@ -210,7 +210,16 @@
     <string name="hw_offer_xbt_body">你裝置上的地址也可能持有 XBT。fortis 可以用相同的地址，在唯讀的 XBT 錢包中顯示它。</string>
     <string name="hw_offer_xbt_yes">開啟 XBT 錢包</string>
     <string name="action_not_now">稍後再說</string>
-    <string name="hw_btc_view_only">暫時唯讀——尚不支援用你的硬體錢包傳送。</string>
+    <string name="hw_btc_bitbox">付款會在以 USB 線連接的 BitBox 上簽署。其他硬體錢包仍為唯讀。</string>
+    <string name="hw_connect_bitbox">連接 BitBox</string>
+    <string name="bitbox_sign">在 BitBox 上簽署</string>
+    <string name="bitbox_follow">請依照 BitBox 上的指示操作。</string>
+    <string name="bitbox_code">確認 BitBox 顯示的是此配對碼，然後在裝置上確認。</string>
+    <string name="bitbox_busy">BitBox 正在使用中。</string>
+    <string name="bitbox_no_psbt">無法為 BitBox 準備這筆付款。</string>
+    <string name="bitbox_declined">已取消。沒有簽署或傳送任何內容。</string>
+    <string name="bitbox_not_connected">無法連接 BitBox。請用 USB 線插入裝置，允許存取，並關閉正在使用它的其他應用程式。</string>
+    <string name="bitbox_wrong_device">此 BitBox 內是另一個帳戶。請檢查裝置與密碼片語。</string>
     <string name="hw_xbt_view_only">唯讀——你的硬體錢包無法簽署 XBT 交易。</string>
     <string name="watch_title">觀察地址</string>
     <string name="watch_body">貼上帳戶層級的延伸公鑰（xpub）。它只能查看這個錢包的地址、餘額和紀錄——永遠無法從中花費。</string>

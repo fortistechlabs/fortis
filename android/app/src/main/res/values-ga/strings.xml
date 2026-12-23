@@ -90,7 +90,7 @@
     <!-- hardware wallet -->
     <string name="onboard_hardware">Ceangail sparán crua-earraí</string>
     <string name="hw_title">Ceangail sparán crua-earraí</string>
-    <string name="hw_body">Ar do ghléas, taispeáin eochair phoiblí chuntas Bitcoin mar chód QR — an cuntas Native SegWit (BIP-84) — agus díriú an ceamara air. Oibríonn cóid QR bheoite freisin. Is féidir le fortis iarmhéid agus stair an sparáin seo a fheiceáil; ní féidir leis aon rud a chaitheamh as go brách.</string>
+    <string name="hw_body">Ar do ghléas, taispeáin eochair phoiblí chuntas Bitcoin mar chód QR — an cuntas Native SegWit (BIP-84) — agus díriú an ceamara air. Oibríonn cóid QR bheoite freisin. Is féidir le fortis iarmhéid agus stair an sparáin seo a fheiceáil.</string>
     <string name="hw_scan_progress">Ag scanadh… %1$d%%</string>
     <string name="hw_found">Gléas %1$s · %2$s</string>
     <string name="hw_found_bare">Aimsíodh eochair an chuntais</string>
@@ -104,7 +104,16 @@
     <string name="hw_offer_xbt_body">D\'fhéadfadh XBT a bheith ag seoltaí do ghléis freisin. Is féidir le fortis é a thaispeáint i sparán XBT amharc-amháin leis na seoltaí céanna.</string>
     <string name="hw_offer_xbt_yes">Oscail sparán XBT</string>
     <string name="action_not_now">Ní anois</string>
-    <string name="hw_btc_view_only">Amharc amháin anois — níl seoladh le do sparán crua-earraí tacaithe go fóill.</string>
+    <string name="hw_btc_bitbox">Sínítear íocaíochtaí ar do BitBox, ceangailte le cábla USB. Fanann sparáin chrua-earraí eile mar amharc amháin.</string>
+    <string name="hw_connect_bitbox">Ceangail BitBox</string>
+    <string name="bitbox_sign">Sínigh ar an BitBox</string>
+    <string name="bitbox_follow">Lean na treoracha ar do BitBox.</string>
+    <string name="bitbox_code">Seiceáil go dtaispeánann do BitBox an cód péireála seo, ansin deimhnigh air é.</string>
+    <string name="bitbox_busy">Tá an BitBox in úsáid cheana.</string>
+    <string name="bitbox_no_psbt">Níorbh fhéidir an íocaíocht seo a ullmhú don BitBox.</string>
+    <string name="bitbox_declined">Cealaíodh é. Níor síníodh ná níor seoladh aon rud.</string>
+    <string name="bitbox_not_connected">Níorbh fhéidir an BitBox a shroicheadh. Ceangail le cábla USB é, ceadaigh rochtain, agus dún aipeanna eile atá á úsáid.</string>
+    <string name="bitbox_wrong_device">Tá cuntas eile ar an BitBox seo. Seiceáil an gléas agus an frása faire.</string>
     <string name="hw_xbt_view_only">Amharc amháin — ní féidir le do sparán crua-earraí idirbhearta XBT a shíniú.</string>
 
     <!-- watch-only -->
