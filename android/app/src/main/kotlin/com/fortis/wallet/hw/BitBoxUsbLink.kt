@@ -38,6 +38,12 @@ internal fun readReport(transfer: (ByteArray) -> Int, alive: () -> Boolean): Byt
     throw BitBoxException.Connection("disconnected")
 }
 
+/** Pick the BitBox02 HWW HID interface: interface 0 (Multi also exposes U2F on interface 1). */
+internal fun <T> pickHidInterface(interfaces: List<T>, isHid: (T) -> Boolean, id: (T) -> Int): T? {
+    val hids = interfaces.filter(isHid)
+    return hids.firstOrNull { id(it) == 0 } ?: hids.firstOrNull()
+}
+
 /** The raw USB HID link the Rust side talks through. Blocking: use off the main thread. */
 class BitBoxUsbLink internal constructor(
     context: Context,
@@ -47,13 +53,14 @@ class BitBoxUsbLink internal constructor(
     private val input: UsbEndpoint,
     private val output: UsbEndpoint,
     private val connection: UsbDeviceConnection,
-    private val onCode: (String) -> Unit,
+    private val onCode: (String?) -> Unit,
     private val onAddress: (String) -> Unit,
 ) : BitBoxUsb, Closeable {
     // Pairing keys for the encrypted channel to the device; backups are off for this app.
     private val prefs = context.getSharedPreferences("bitbox", Context.MODE_PRIVATE)
     private val io = Any()
     @Volatile private var closed = false
+    private var released = false
 
     private fun alive() = !closed && device.deviceName in manager.deviceList
 
@@ -75,15 +82,16 @@ class BitBoxUsbLink internal constructor(
         prefs.edit().putString("pairing", json).apply()
     }
 
-    override fun showPairingCode(code: String) = onCode(code)
+    override fun showPairingCode(code: String?) = onCode(code)
 
     override fun showAddress(address: String) = onAddress(address)
 
     /** Also cancels a call that is waiting on the device. */
     override fun close() {
-        if (closed) return
         closed = true
         synchronized(io) {
+            if (released) return
+            released = true
             connection.releaseInterface(intf)
             connection.close()
         }
@@ -93,7 +101,7 @@ class BitBoxUsbLink internal constructor(
 /** Find the plugged-in BitBox, ask for USB permission if needed, and open it. */
 suspend fun openBitBox(
     context: Context,
-    onCode: (String) -> Unit,
+    onCode: (String?) -> Unit,
     onAddress: (String) -> Unit,
 ): BitBoxUsbLink {
     val app = context.applicationContext
@@ -103,8 +111,8 @@ suspend fun openBitBox(
     if (!manager.hasPermission(device) && !requestPermission(app, manager, device)) {
         throw BitBoxException.Connection("USB permission denied")
     }
-    val intf = (0 until device.interfaceCount).map(device::getInterface)
-        .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID }
+    val interfaces = (0 until device.interfaceCount).map(device::getInterface)
+    val intf = pickHidInterface(interfaces, { it.interfaceClass == UsbConstants.USB_CLASS_HID }, { it.id })
         ?: throw BitBoxException.Connection("no HID interface")
     val endpoints = (0 until intf.endpointCount).map(intf::getEndpoint)
     val input = endpoints.firstOrNull { it.direction == UsbConstants.USB_DIR_IN }
@@ -122,16 +130,29 @@ private suspend fun requestPermission(context: Context, manager: UsbManager, dev
     suspendCancellableCoroutine { cont ->
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                context.unregisterReceiver(this)
-                cont.resume(manager.hasPermission(device))
+                if (!cont.isActive) return
+                when (intent.action) {
+                    ACTION_PERMISSION -> {
+                        runCatching { context.unregisterReceiver(this) }
+                        if (cont.isActive) cont.resume(manager.hasPermission(device))
+                    }
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                        if (device.deviceName !in manager.deviceList) {
+                            runCatching { context.unregisterReceiver(this) }
+                            if (cont.isActive) cont.resume(false)
+                        }
+                    }
+                }
             }
         }
-        ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(ACTION_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        val filter = IntentFilter(ACTION_PERMISSION).apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
         // Mutable because the system adds the result; explicit (our package) as Android 14 then requires.
         val intent = Intent(ACTION_PERMISSION).setPackage(context.packageName)
-        val flags = if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         manager.requestPermission(device, PendingIntent.getBroadcast(context, 0, intent, flags))
     }

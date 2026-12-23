@@ -753,12 +753,29 @@ class EsploraBackend(
         return seen.values.sortedByDescending { it.time }.take(count)
     }
 
-    override suspend fun rawTx(txid: String): String = withContext(Dispatchers.IO) {
-        send { Request.Builder().url("$base/tx/$txid/hex") }.use { r ->
-            val body = r.body?.string()?.trim().orEmpty()
-            check(r.isSuccessful) { body.ifBlank { "could not read a transaction (${r.code})" } }
-            body
+    /** A GET that Cancel can abort, re-registering once on a 401. */
+    private suspend fun authed(path: String): Pair<Int, String> {
+        fun req() = Request.Builder().url("$base/$path")
+            .apply { token?.let { header("Authorization", "Bearer $it") } }.build()
+        suspend fun fetch(): Pair<Int, String> = http.send(req()) { r ->
+            r.code to r.body?.string()?.trim().orEmpty()
         }
+        val first = fetch()
+        if (first.first != 401 || refresh == null) return first
+        token = refresh.invoke()
+        return fetch()
+    }
+
+    override suspend fun rawTx(txid: String): String {
+        val (code, body) = authed("tx/$txid/hex")
+        check(code in 200..299) { body.ifBlank { "could not read a transaction ($code)" } }
+        return body
+    }
+
+    /** The confirmed transaction spending an output, or null if this server knows of none. */
+    suspend fun confirmedSpender(txid: String, vout: UInt): String? {
+        val (code, body) = authed("tx/$txid/outspend/$vout")
+        return com.fortis.wallet.hw.parseBtcSpender(code, body)
     }
 
     override suspend fun broadcast(rawHex: String): String = withContext(Dispatchers.IO) {

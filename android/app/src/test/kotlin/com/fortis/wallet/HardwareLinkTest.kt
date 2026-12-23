@@ -2,10 +2,16 @@ package com.fortis.wallet
 
 import com.fortis.wallet.data.WalletConfig
 import java.io.Closeable
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.wallet_ffi.BitBoxException
 
 class HardwareLinkTest {
     private fun wallet(id: String, chain: String, watchOnly: Boolean, hardware: Boolean = false) =
@@ -51,5 +57,42 @@ class HardwareLinkTest {
         )
         assertNull(result)
         assertEquals(true, closed)
+    }
+
+    @Test fun cancelEndsAStuckWaitAndReportsItAsDeclined() = runBlocking {
+        var job: Job? = null
+        var cancelled = false
+        val started = CompletableDeferred<Unit>()
+        val call = async {
+            runCatching {
+                awaitUnlessCancelled(cancelled = { cancelled }, onStart = { job = it }) {
+                    started.complete(Unit)
+                    CompletableDeferred<String>().await() // e.g. the USB permission prompt
+                }
+            }
+        }
+        started.await()
+        cancelled = true
+        job!!.cancel()
+        assertTrue(withTimeout(1000) { call.await() }.exceptionOrNull() is BitBoxException.Declined)
+    }
+
+    @Test fun aFailureCausedByCancellingIsReportedAsDeclined() = runBlocking {
+        var cancelled = false
+        val result = runCatching {
+            awaitUnlessCancelled<String>(cancelled = { cancelled }, onStart = {}) {
+                cancelled = true
+                throw BitBoxException.Connection("closed")
+            }
+        }
+        assertTrue(result.exceptionOrNull() is BitBoxException.Declined)
+    }
+
+    @Test fun withoutACancelResultsAndErrorsPassThrough() = runBlocking {
+        assertEquals("signed", awaitUnlessCancelled(cancelled = { false }, onStart = {}) { "signed" })
+        val result = runCatching {
+            awaitUnlessCancelled<String>(cancelled = { false }, onStart = {}) { throw BitBoxException.Connection("gone") }
+        }
+        assertTrue(result.exceptionOrNull() is BitBoxException.Connection)
     }
 }

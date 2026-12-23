@@ -619,6 +619,36 @@ impl WalletView {
         fp.psbt_base64 = self.try_build_psbt(&plan);
         Ok(fp)
     }
+
+    /// [`Self::plan_sweep`] carrying `op_return` (BTC replay protection): every coin confirmed
+    /// `min_confirmations` deep is spent, and the fees come out of what the destination gets.
+    pub fn plan_sweep_protected(
+        &self,
+        utxos: Vec<WalletUtxo>,
+        dest_address: String,
+        feerate_sat_vb: u64,
+        min_confirmations: u32,
+        op_return: Vec<u8>,
+        service_fee: Option<ServiceFee>,
+    ) -> Result<FundingPlan> {
+        if op_return.is_empty() {
+            return Err(err("replay protection needs its data"));
+        }
+        let amount_sat = utxos
+            .iter()
+            .filter(|u| u.confirmations >= min_confirmations)
+            .map(|u| u.value_sat)
+            .fold(0u64, u64::saturating_add);
+        self.plan_payment(
+            utxos,
+            vec![PayTo { address: dest_address, amount_sat }],
+            feerate_sat_vb,
+            min_confirmations,
+            Some(op_return),
+            service_fee,
+            true,
+        )
+    }
 }
 
 impl WalletView {
@@ -675,4 +705,39 @@ fn to_core_service_fee(
             })
         })
         .transpose()
+}
+
+/// One coin a transaction spends.
+#[derive(uniffi::Record)]
+pub struct SpentCoin {
+    pub txid: String,
+    pub vout: u32,
+}
+
+/// What a transaction spends. `unified`: it carries a `SIGHASH_UNIFIED` signature, which Bitcoin
+/// cannot verify, so the transaction can never exist on BTC.
+#[derive(uniffi::Record)]
+pub struct TxSpends {
+    pub inputs: Vec<SpentCoin>,
+    pub unified: bool,
+}
+
+/// Read [`TxSpends`] from a raw transaction.
+#[uniffi::export]
+pub fn tx_spends(raw_hex: String) -> Result<TxSpends> {
+    use wallet_core::bitcoin::{consensus::encode::deserialize_hex, Transaction};
+    let tx: Transaction = deserialize_hex(raw_hex.trim()).map_err(err)?;
+    let unified = tx.input.iter().any(|i| {
+        // Only the P2WPKH shape (DER signature, compressed key) is read: anything else proves nothing.
+        let mut w = i.witness.iter();
+        matches!((w.next(), w.next(), w.next()), (Some(sig), Some(key), None)
+            if sig.first() == Some(&0x30) && sig.last() == Some(&0x21)
+                && key.len() == 33 && matches!(key[0], 2 | 3))
+    });
+    let inputs = tx
+        .input
+        .iter()
+        .map(|i| SpentCoin { txid: i.previous_output.txid.to_string(), vout: i.previous_output.vout })
+        .collect();
+    Ok(TxSpends { inputs, unified })
 }

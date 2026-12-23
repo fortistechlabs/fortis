@@ -34,4 +34,12 @@ class WalletNamesTest {
         assertEquals("Wallet", cleanWalletName("   "))
         assertEquals("Savings", cleanWalletName("  Savings  "))
     }
+
+    @Test
+    fun aNameChosenForTheUserSkipsOnesAlreadyTaken() {
+        assertEquals("BitBox", freeWalletName(wallets, "BitBox", "btc"))
+        val two = wallets + WalletConfig("3", "bitbox", "btc", "mainnet") + WalletConfig("4", "BitBox 2", "btc", "mainnet")
+        assertEquals("BitBox 3", freeWalletName(two, "BitBox", "btc"))
+        assertEquals("BitBox", freeWalletName(two, "BitBox", "xbt"))
+    }
 }

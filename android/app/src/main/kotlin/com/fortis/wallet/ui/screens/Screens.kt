@@ -227,8 +227,10 @@ fun OnboardScreen(vm: WalletViewModel) = Screen {
     }
     GhostButton(stringResource(R.string.onboard_restore)) { vm.goRestore() }
     GhostButton(stringResource(R.string.onboard_hardware)) { vm.goHwConnect() }
+    GhostButton(stringResource(R.string.hw_connect_bitbox)) { vm.connectBitBox() }
     GhostButton(stringResource(R.string.onboard_watch)) { vm.goWatch() }
     if (adding) GhostButton(stringResource(R.string.action_cancel), tint = Fx.textDim) { vm.cancelOnboard() }
+    ErrorText(vm.error)
     Spacer(Modifier.weight(1f))
 }
 
@@ -1127,7 +1129,7 @@ private fun WalletTab(vm: WalletViewModel) {
                     vm.crossExposureHere?.takeIf { it.any && b != null }?.let { x ->
                         Text(
                             stringResource(
-                                if (c.watchOnly && !c.hardware) R.string.wallet_key_exposed_cross_watch else R.string.wallet_key_exposed_cross,
+                                com.fortis.wallet.crossExposureWarning(c),
                                 x.addresses, fmt(x.sat), unit,
                             ),
                             style = FxType.fiatSmall, color = Fx.warn,
@@ -1200,9 +1202,12 @@ private fun WalletTab(vm: WalletViewModel) {
             }
         }
         if (c.hardware) Text(
-            stringResource(if (canSignWithBitBox(c)) R.string.hw_btc_bitbox else R.string.hw_xbt_view_only),
-            style = FxType.meta, color = if (canSignWithBitBox(c)) Fx.textDim else Fx.warn,
+            stringResource(if (c.chain == "xbt") R.string.hw_xbt_bitbox else R.string.hw_btc_bitbox),
+            style = FxType.meta, color = Fx.textDim,
         )
+        if (c.hardware && c.chain == "btc" && (com.fortis.wallet.twinWallet(vm.wallets, c) != null || vm.canAddWallet)) {
+            GhostButton(stringResource(R.string.hw_offer_xbt_yes), dense = true) { vm.openOtherChain(c.id) }
+        }
         // A BTC or XBT wallet whose seed also runs a wallet on the other chain: the same keys and coins exist on both.
         val otherChain = if (c.chain == "btc") "xbt" else "btc"
         // Only worth showing when this wallet holds coins that are also on the other chain (same txid:vout).
@@ -1216,6 +1221,7 @@ private fun WalletTab(vm: WalletViewModel) {
                     stringResource(if (c.chain == "btc") R.string.split_body_btc else R.string.split_body_xbt, otherChain.uppercase()),
                     style = FxType.meta, color = Fx.textFaint,
                 )
+                if (c.chain == "btc") Text(stringResource(R.string.send_replay_expiry), style = FxType.meta, color = Fx.warn)
                 GhostButton(stringResource(R.string.split_action), dense = true) { vm.splitCoins() }
             }
         }
@@ -1485,12 +1491,15 @@ private fun SendTab(vm: WalletViewModel) {
                 target.toString(), { target = it.toInt(); custom = "" },
             )
             Field(custom, { custom = it }, stringResource(R.string.field_custom_feerate), keyboardType = KeyboardType.Number)
-            if (isBtc && !sweep && !coinsLocked) {
+            if (isBtc) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(replayProtect, { replayProtect = it })
                     Text(stringResource(R.string.send_replay_protect), color = Fx.text)
                 }
-                if (replayProtect) Text(stringResource(R.string.send_replay_note), style = FxType.meta, color = Fx.textFaint)
+                if (replayProtect) {
+                    Text(stringResource(R.string.send_replay_note), style = FxType.meta, color = Fx.textFaint)
+                    Text(stringResource(R.string.send_replay_expiry), style = FxType.meta, color = Fx.warn)
+                }
             }
             vm.status?.pricing?.let {
                 Text(
@@ -1508,7 +1517,7 @@ private fun SendTab(vm: WalletViewModel) {
                 focus.clearFocus() // the keyboard goes, and the address field lets go
                 // With coins chosen, every chosen coin is spent (the planner takes only the chosen ones).
                 val sendAll = sweep || coinsLocked
-                vm.buildPayment(effectiveAddress, amountSat ?: 0L, sendAll, custom.toLongOrNull(), target, replayProtect && isBtc && !sendAll, feeFromAmount && !sendAll)
+                vm.buildPayment(effectiveAddress, amountSat ?: 0L, sendAll, custom.toLongOrNull(), target, replayProtect && isBtc, feeFromAmount && !sendAll)
             }
         }
     }
@@ -1795,7 +1804,13 @@ private fun ConfirmSheet(vm: WalletViewModel, p: PlanPreview, unit: String) {
             if (svcFee > 0) kv(stringResource(R.string.confirm_service_fee), "${fmt(svcFee)} $unit")
             }
             p.plan.changeSat?.let { kv(stringResource(R.string.confirm_change), "${fmt(it.toLong())} $unit") }
-            if (p.replayProtected) kv(stringResource(R.string.confirm_replay), stringResource(R.string.confirm_replay_value))
+            if (p.replayProtected) {
+                kv(stringResource(R.string.confirm_replay), stringResource(R.string.confirm_replay_value))
+                Text(stringResource(R.string.send_replay_expiry), style = FxType.meta, color = Fx.warn)
+            }
+            vm.config?.takeIf { it.chain == "xbt" && canSignWithBitBox(it) }?.let {
+                Text(stringResource(R.string.bitbox_xbt_shows_btc), style = FxType.meta, color = Fx.warn)
+            }
             ErrorText(vm.error)
             Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2)) {
                 GhostButton(stringResource(R.string.action_cancel), Modifier.weight(1f), enabled = !vm.sending) {
@@ -1810,7 +1825,6 @@ private fun ConfirmSheet(vm: WalletViewModel, p: PlanPreview, unit: String) {
                     if (c != null && !sendNeedsAuth(c, vm.settingUp)) vm.confirmSend()
                     else gate.require(vm, gateAct, gateScope) { vm.confirmSend() }
                 }
-                BitBoxDialog(vm)
             }
         }
     }

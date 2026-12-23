@@ -4,6 +4,7 @@
 //!
 //! Each export is one blocking call (connect, pair, act, drop), so call it off the main thread.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use bitbox_api::error::{BitBoxError as DeviceError, Error as ApiError};
@@ -50,7 +51,8 @@ pub trait BitBoxUsb: Send + Sync {
     /// The stored pairing data (JSON), so the pairing code is asked only once per device.
     fn load_pairing(&self) -> Option<String>;
     fn store_pairing(&self, json: String);
-    fn show_pairing_code(&self, code: String);
+    /// Show the pairing code while the device asks for confirmation; `None` once confirmed.
+    fn show_pairing_code(&self, code: Option<String>);
     /// Pairing is over and the device is showing this address for the user to compare.
     fn show_address(&self, address: String);
 }
@@ -67,19 +69,28 @@ pub struct BitBoxSigned {
     pub fingerprint: String,
 }
 
-struct Transport(Arc<dyn BitBoxUsb>);
+struct Transport {
+    usb: Arc<dyn BitBoxUsb>,
+    io_error: Arc<AtomicBool>,
+}
 
 impl bitbox_api::Threading for Transport {}
 
 #[async_trait::async_trait(?Send)]
 impl bitbox_api::ReadWrite for Transport {
     fn write(&self, msg: &[u8]) -> Result<usize, CommunicationError> {
-        self.0.write(msg.to_vec()).map_err(|_| CommunicationError::Write)?;
+        self.usb.write(msg.to_vec()).map_err(|_| {
+            self.io_error.store(true, Ordering::Relaxed);
+            CommunicationError::Write
+        })?;
         Ok(msg.len())
     }
 
     async fn read(&self) -> Result<Vec<u8>, CommunicationError> {
-        self.0.read().map_err(|_| CommunicationError::Read)
+        self.usb.read().map_err(|_| {
+            self.io_error.store(true, Ordering::Relaxed);
+            CommunicationError::Read
+        })
     }
 }
 
@@ -102,17 +113,22 @@ impl bitbox_api::NoiseConfig for Pairing {
 
 type Device = bitbox_api::PairedBitBox<DefaultRuntime>;
 
-async fn connect(usb: Arc<dyn BitBoxUsb>) -> Result<Device, ApiError> {
+async fn connect(usb: Arc<dyn BitBoxUsb>, io_error: Arc<AtomicBool>) -> Result<Device, ApiError> {
     let bitbox = bitbox_api::BitBox::<DefaultRuntime>::from_transport(
-        Box::new(Transport(usb.clone())),
+        Box::new(Transport { usb: usb.clone(), io_error }),
         Box::new(Pairing(usb.clone())),
     )
     .await?;
     let pairing = bitbox.unlock_and_pair().await?;
-    if let Some(code) = pairing.get_pairing_code() {
-        usb.show_pairing_code(code);
+    let showed_code = pairing.get_pairing_code();
+    if let Some(code) = showed_code.clone() {
+        usb.show_pairing_code(Some(code));
     }
-    pairing.wait_confirm().await
+    let device = pairing.wait_confirm().await?;
+    if showed_code.is_some() {
+        usb.show_pairing_code(None);
+    }
+    Ok(device)
 }
 
 /// `(account xpub, master fingerprint)` as the device reports them.
@@ -128,14 +144,16 @@ async fn read_identity(device: &Device) -> Result<(String, String), ApiError> {
 /// Read the account to add as a wallet, then have the user check its first address on the device.
 #[uniffi::export]
 pub fn bitbox_read_account(usb: Arc<dyn BitBoxUsb>) -> Result<BitBoxAccount, BitBoxError> {
+    let io_error = Arc::new(AtomicBool::new(false));
+    let err = |e| map_error(e, io_error.load(Ordering::Relaxed));
     pollster::block_on(async {
-        let device = connect(usb.clone()).await.map_err(map_error)?;
-        let (xpub, fingerprint) = read_identity(&device).await.map_err(map_error)?;
+        let device = connect(usb.clone(), io_error.clone()).await.map_err(err)?;
+        let (xpub, fingerprint) = read_identity(&device).await.map_err(err)?;
         let address = first_address(&xpub)?;
         usb.show_address(address.clone());
-        let path = Keypath::try_from(FIRST_ADDRESS_PATH).map_err(map_error)?;
+        let path = Keypath::try_from(FIRST_ADDRESS_PATH).map_err(err)?;
         let p2wpkh = bitbox_api::btc::make_script_config_simple(pb::btc_script_config::SimpleType::P2wpkh);
-        let shown = device.btc_address(pb::BtcCoin::Btc, &path, &p2wpkh, true).await.map_err(map_error)?;
+        let shown = device.btc_address(pb::BtcCoin::Btc, &path, &p2wpkh, true).await.map_err(err)?;
         if shown != address {
             return Err(failed("the BitBox showed a different address from its account"));
         }
@@ -158,9 +176,11 @@ pub fn bitbox_sign(
         .iter()
         .map(|h| deserialize_hex::<Transaction>(h.trim()).map_err(failed))
         .collect::<Result<Vec<_>, _>>()?;
+    let io_error = Arc::new(AtomicBool::new(false));
+    let err = |e| map_error(e, io_error.load(Ordering::Relaxed));
     pollster::block_on(async {
-        let device = connect(usb).await.map_err(map_error)?;
-        let (xpub, device_fp) = read_identity(&device).await.map_err(map_error)?;
+        let device = connect(usb, io_error.clone()).await.map_err(err)?;
+        let (xpub, device_fp) = read_identity(&device).await.map_err(err)?;
         check_device(&account_xpub, fingerprint.as_deref(), &xpub, &device_fp)?;
         let fp = device_fp.parse().map_err(failed)?;
         let prepared = wallet_core::psbt::prepare_for_hardware(&psbt_base64, fp, &prev_txs).map_err(failed)?;
@@ -168,7 +188,7 @@ pub fn bitbox_sign(
         device
             .btc_sign_psbt(pb::BtcCoin::Btc, &mut psbt, None, pb::btc_sign_init_request::FormatUnit::Default)
             .await
-            .map_err(map_error)?;
+            .map_err(err)?;
         let tx = wallet_core::psbt::finalize_externally_signed_psbt(&ChainParams::bitcoin(), &psbt.to_string())
             .map_err(failed)?;
         check_same_tx(&plan_tx_hex, &tx)?;
@@ -212,11 +232,13 @@ fn check_same_tx(plan_tx_hex: &str, signed: &Transaction) -> Result<(), BitBoxEr
     Ok(())
 }
 
-fn map_error(e: ApiError) -> BitBoxError {
+fn map_error(e: ApiError, io_failed: bool) -> BitBoxError {
     match e {
         ApiError::BitBox(DeviceError::UserAbort) | ApiError::NoisePairingRejected => BitBoxError::Declined,
         ApiError::Version(_) => BitBoxError::FirmwareTooOld,
         ApiError::Communication(e) => BitBoxError::Connection { reason: e.to_string() },
+        // `bitbox-api`'s `unlock_and_pair` turns any I/O error during OP_UNLOCK into `Unknown`.
+        ApiError::Unknown if io_failed => BitBoxError::Connection { reason: "disconnected".into() },
         e => failed(e),
     }
 }
@@ -281,14 +303,16 @@ mod tests {
 
     #[test]
     fn old_firmware_is_its_own_error() {
-        assert!(matches!(map_error(ApiError::Version(">=9.24.0")), BitBoxError::FirmwareTooOld));
+        assert!(matches!(map_error(ApiError::Version(">=9.24.0"), false), BitBoxError::FirmwareTooOld));
     }
 
     #[test]
     fn device_errors_are_classified() {
-        assert!(matches!(map_error(ApiError::BitBox(DeviceError::UserAbort)), BitBoxError::Declined));
-        assert!(matches!(map_error(ApiError::NoisePairingRejected), BitBoxError::Declined));
+        assert!(matches!(map_error(ApiError::BitBox(DeviceError::UserAbort), false), BitBoxError::Declined));
+        assert!(matches!(map_error(ApiError::NoisePairingRejected, false), BitBoxError::Declined));
         let io = bitbox_api::CommunicationError::Read;
-        assert!(matches!(map_error(ApiError::Communication(io)), BitBoxError::Connection { .. }));
+        assert!(matches!(map_error(ApiError::Communication(io), false), BitBoxError::Connection { .. }));
+        assert!(matches!(map_error(ApiError::Unknown, true), BitBoxError::Connection { .. }));
+        assert!(matches!(map_error(ApiError::Unknown, false), BitBoxError::Failed { .. }));
     }
 }

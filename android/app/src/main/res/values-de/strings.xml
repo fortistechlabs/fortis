@@ -208,7 +208,7 @@
     <string name="hw_scan_again">Erneut scannen</string>
     <string name="error_not_bip84">Das ist kein Native-SegWit-Konto (BIP-84). Exportiere auf deinem Gerät den öffentlichen Schlüssel des Native-SegWit-Kontos.</string>
     <string name="hw_offer_xbt_title">Passende XBT-Wallet öffnen?</string>
-    <string name="hw_offer_xbt_body">Die Adressen deines Geräts können auch XBT enthalten. fortis kann sie in einer reinen Ansichts-XBT-Wallet mit denselben Adressen anzeigen.</string>
+    <string name="hw_offer_xbt_body">Auf den Adressen deines Geräts können auch XBT liegen. fortis kann eine XBT-Wallet mit denselben Adressen öffnen, signiert auf deiner BitBox.</string>
     <string name="hw_offer_xbt_yes">XBT-Wallet öffnen</string>
     <string name="action_not_now">Nicht jetzt</string>
     <string name="hw_btc_bitbox">Zahlungen werden auf deiner BitBox signiert, per USB-Kabel angeschlossen. Andere Hardware-Wallets bleiben nur zur Ansicht.</string>
@@ -220,10 +220,15 @@
     <string name="bitbox_address">Prüfe, ob deine BitBox dieselbe Adresse anzeigt, und bestätige sie dort.</string>
     <string name="bitbox_busy">Die BitBox wird bereits verwendet.</string>
     <string name="bitbox_no_psbt">Diese Zahlung konnte nicht für die BitBox vorbereitet werden.</string>
-    <string name="bitbox_declined">Abgebrochen. Nichts wurde signiert oder gesendet.</string>
+    <string name="bitbox_declined">Abgebrochen. Nichts wurde gesendet.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Quantenrisiko: Von %1$d Adresse(n) mit %2$s %3$s wurde auf der anderen Chain (gleicher Seed) ausgegeben, daher ist ihr öffentlicher Schlüssel auch hier offengelegt. Sende diese Coins an eine neue Adresse.</string>
     <string name="bitbox_not_connected">Die BitBox ist nicht erreichbar. Schließe sie per USB-Kabel an, erlaube den Zugriff und schließe andere Apps, die sie verwenden.</string>
     <string name="bitbox_wrong_device">Diese BitBox enthält ein anderes Konto. Prüfe das Gerät und die Passphrase.</string>
-    <string name="hw_xbt_view_only">Nur Ansicht – deine Hardware-Wallet kann keine XBT-Transaktionen signieren.</string>
+    <string name="send_replay_expiry">Der Schutz ist befristet: Ab dem 1. September 2027 wirkt er nicht mehr. Verschiebe vorher auch deine XBT-Coins an eine neue Adresse.</string>
+    <string name="hw_xbt_bitbox">Sendungen werden auf deiner BitBox signiert, per USB-Kabel verbunden. Nur Coins, die nicht nach BTC kopiert werden können, lassen sich senden.</string>
+    <string name="bitbox_xbt_shows_btc">Deine BitBox zeigt diese Zahlung als Bitcoin (BTC) an, gesendet wird sie aber auf XBT.</string>
+    <string name="bitbox_xbt_shared">Nicht gesendet. Diese Coins gibt es auch auf BTC, oder sie könnten dorthin kopiert werden; die Zahlung ließe sich mit deinen BTC wiederholen. Verschiebe sie zuerst aus deiner BTC-Wallet mit Replay-Schutz, warte auf die Bestätigung und sende dann erneut.</string>
+    <string name="bitbox_xbt_cant_check">Nicht gesendet. Die Coins konnten nicht mit BTC abgeglichen werden. Versuche es erneut, wenn du online bist.</string>
     <string name="watch_title">Adresse beobachten</string>
     <string name="watch_body">Füge einen erweiterten öffentlichen Schlüssel (xpub) auf Kontoebene ein. Damit sind nur die Adressen, das Guthaben und der Verlauf dieser Wallet sichtbar – ausgeben lässt sich damit nie etwas.</string>
     <string name="action_watch">Beobachten</string>

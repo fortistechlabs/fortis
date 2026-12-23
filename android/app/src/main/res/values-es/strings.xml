@@ -208,7 +208,7 @@
     <string name="hw_scan_again">Escanear de nuevo</string>
     <string name="error_not_bip84">Esa no es una cuenta Native SegWit (BIP-84). En tu dispositivo, exporta la clave pública de la cuenta Native SegWit.</string>
     <string name="hw_offer_xbt_title">¿Abrir el monedero XBT correspondiente?</string>
-    <string name="hw_offer_xbt_body">Las direcciones de tu dispositivo también pueden tener XBT. fortis puede mostrarlo en un monedero XBT de solo lectura con las mismas direcciones.</string>
+    <string name="hw_offer_xbt_body">Las direcciones de tu dispositivo también pueden tener XBT. fortis puede abrir un monedero XBT con las mismas direcciones, firmado en tu BitBox.</string>
     <string name="hw_offer_xbt_yes">Abrir monedero XBT</string>
     <string name="action_not_now">Ahora no</string>
     <string name="hw_btc_bitbox">Los envíos se firman en tu BitBox, conectada con un cable USB. Los demás monederos hardware siguen siendo de solo lectura.</string>
@@ -220,10 +220,15 @@
     <string name="bitbox_address">Comprueba que tu BitBox muestra esta misma dirección y confírmala en ella.</string>
     <string name="bitbox_busy">La BitBox ya está en uso.</string>
     <string name="bitbox_no_psbt">No se ha podido preparar este pago para la BitBox.</string>
-    <string name="bitbox_declined">Cancelado. No se ha firmado ni enviado nada.</string>
+    <string name="bitbox_declined">Cancelado. No se ha enviado nada.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Riesgo cuántico: se ha gastado en la otra cadena (misma semilla) desde %1$d dirección(es) con %2$s %3$s, así que su clave pública también está expuesta aquí. Envía esas monedas a una dirección nueva.</string>
     <string name="bitbox_not_connected">No se puede acceder a la BitBox. Conéctala con un cable USB, permite el acceso y cierra otras apps que la estén usando.</string>
     <string name="bitbox_wrong_device">Esta BitBox tiene otra cuenta. Comprueba el dispositivo y la frase de contraseña.</string>
-    <string name="hw_xbt_view_only">Solo lectura: tu monedero de hardware no puede firmar transacciones XBT.</string>
+    <string name="send_replay_expiry">La protección es temporal: deja de funcionar el 1 de septiembre de 2027. Antes, mueve también tus monedas XBT a una dirección nueva.</string>
+    <string name="hw_xbt_bitbox">Los envíos se firman en tu BitBox, conectada con un cable USB. Solo se pueden enviar monedas que no puedan copiarse a BTC.</string>
+    <string name="bitbox_xbt_shows_btc">Tu BitBox muestra este pago como Bitcoin (BTC), pero se envía en XBT.</string>
+    <string name="bitbox_xbt_shared">No enviado. Estas monedas también existen en BTC, o podrían copiarse allí, así que este pago podría repetirse con tus BTC. Muévelas antes desde tu monedero BTC con protección contra repetición, espera la confirmación y vuelve a enviar.</string>
+    <string name="bitbox_xbt_cant_check">No enviado. No se han podido comprobar las monedas en BTC. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="watch_title">Vigilar una dirección</string>
     <string name="watch_body">Pega una clave pública extendida (xpub) de nivel de cuenta. Solo permite ver las direcciones, el saldo y el historial de este monedero; nunca permite gastar de él.</string>
     <string name="action_watch">Vigilar</string>

@@ -15,7 +15,9 @@ the device, as the web wallet offers. (The reason is our reading of the request.
   device holds the same account.
 
 ## Non-goals
-- XBT signing (the BitBox cannot produce SIGHASH_UNIFIED). XBT stays view-only.
+- XBT signing with SIGHASH_UNIFIED (the BitBox cannot produce it). Superseded 2026-12-23: XBT
+  accepts an ordinary signature, so XBT sends are signed on the BitBox, refused unless they can never
+  be copied to BTC (`hw/XbtReplayCheck.kt`).
 - Bluetooth.
 - Removing the QR / paste import.
 

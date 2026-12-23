@@ -207,7 +207,7 @@
     <string name="hw_scan_again">重新掃描</string>
     <string name="error_not_bip84">這不是原生隔離見證（BIP-84）帳戶。請在你的裝置上匯出原生隔離見證帳戶的公鑰。</string>
     <string name="hw_offer_xbt_title">開啟對應的 XBT 錢包？</string>
-    <string name="hw_offer_xbt_body">你裝置上的地址也可能持有 XBT。fortis 可以用相同的地址，在唯讀的 XBT 錢包中顯示它。</string>
+    <string name="hw_offer_xbt_body">你裝置的地址上可能亦有 XBT。fortis 可以開啟一個地址相同、由 BitBox 簽署的 XBT 錢包。</string>
     <string name="hw_offer_xbt_yes">開啟 XBT 錢包</string>
     <string name="action_not_now">稍後再說</string>
     <string name="hw_btc_bitbox">付款在以 USB 線連接的 BitBox 上簽署。其他硬件錢包仍然只可檢視。</string>
@@ -219,10 +219,15 @@
     <string name="bitbox_address">確認 BitBox 顯示的是同一個地址，然後在裝置上確認。</string>
     <string name="bitbox_busy">BitBox 正在使用中。</string>
     <string name="bitbox_no_psbt">無法為 BitBox 準備這筆付款。</string>
-    <string name="bitbox_declined">已取消。沒有簽署或傳送任何內容。</string>
+    <string name="bitbox_declined">已取消。沒有傳送任何內容。</string>
+    <string name="wallet_key_exposed_cross_bitbox">量子風險：持有 %2$s %3$s 的 %1$d 個地址曾在另一條鏈上支出過（同一種子），因此它們的公鑰在這裏亦已暴露。請將這些幣傳送到一個新地址。</string>
     <string name="bitbox_not_connected">無法連接 BitBox。請用 USB 線插入裝置，允許存取，並關閉正在使用它的其他應用程式。</string>
     <string name="bitbox_wrong_device">此 BitBox 內是另一個帳戶。請檢查裝置和密碼短語。</string>
-    <string name="hw_xbt_view_only">唯讀——你的硬體錢包無法簽署 XBT 交易。</string>
+    <string name="send_replay_expiry">保護屬暫時性：2027 年 9 月 1 日起失效。請在此之前把你的 XBT 幣亦轉到新地址。</string>
+    <string name="hw_xbt_bitbox">傳送交易在以 USB 線連接的 BitBox 上簽署。只能傳送無法被複製到 BTC 的幣。</string>
+    <string name="bitbox_xbt_shows_btc">BitBox 會把這筆付款顯示為 Bitcoin (BTC)，但它是在 XBT 上傳送。</string>
+    <string name="bitbox_xbt_shared">未傳送。這些幣在 BTC 上亦存在或可能被複製過去，這筆付款可能在 BTC 上用你的幣重放。請先在 BTC 錢包開啟重放保護把它們轉出，等待確認後再傳送。</string>
+    <string name="bitbox_xbt_cant_check">未傳送。無法在 BTC 上核對這些幣。請連接網絡後再試。</string>
     <string name="watch_title">觀察地址</string>
     <string name="watch_body">貼上帳戶層級的延伸公鑰（xpub）。它只能查看這個錢包的地址、餘額和紀錄——永遠無法從中花費。</string>
     <string name="action_watch">觀察</string>

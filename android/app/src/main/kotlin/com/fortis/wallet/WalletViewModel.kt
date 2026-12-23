@@ -19,6 +19,8 @@ import com.fortis.wallet.lightning.offerOrNull
 import com.fortis.wallet.ui.fmtCoin
 import com.fortis.wallet.ui.pendingLinkRoute
 import com.fortis.wallet.hw.BitBoxUsbLink
+import com.fortis.wallet.hw.cannotReachBtc
+import com.fortis.wallet.hw.needsBtcCopyCheck
 import com.fortis.wallet.hw.openBitBox
 import com.fortis.wallet.wallet.LightningSeedShared
 import com.fortis.wallet.wallet.OtherLightningSeed
@@ -33,6 +35,9 @@ import com.fortis.wallet.wallet.sealSeed
 import com.fortis.wallet.wallet.unsealSeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Dispatcher
@@ -69,6 +74,19 @@ fun walletNameTaken(wallets: List<WalletConfig>, name: String, chain: String, ex
     return wallets.any { it.id != exceptId && it.chain == chain && it.name.equals(n, ignoreCase = true) }
 }
 
+/** [base], or "[base] 2", "[base] 3"… if a wallet on [chain] already has that name. */
+fun freeWalletName(wallets: List<WalletConfig>, base: String, chain: String): String =
+    generateSequence(1) { it + 1 }
+        .map { if (it == 1) base else "$base $it" }
+        .first { !walletNameTaken(wallets, it, chain) }
+
+/** [c]'s wallet on the other chain: the one holding the same account key, whatever either is called. */
+fun twinWallet(wallets: List<WalletConfig>, c: WalletConfig): WalletConfig? =
+    wallets.firstOrNull { it.chain == c.otherChain && it.network == c.network && it.xpub != null && it.xpub == c.xpub }
+
+/** An XBT send the app will not sign; the message says why. */
+private class XbtSendRefused(message: String) : Exception(message)
+
 /** The one backend the mobile app talks to. Not user-configurable, not shown. */
 const val HOSTED_EDGE = "https://api.fortistechlabs.com"
 
@@ -88,13 +106,22 @@ private const val SUPPORT_LOG_TAIL = 250_000
 const val PUBLIC_BTC_ESPLORA = "https://mempool.space/api"
 const val PUBLIC_XBT_ESPLORA = "https://mempool.guide/api"
 
-/** A BTC hardware wallet: its sends are signed on a connected BitBox. */
+/** A BTC or XBT hardware wallet: its sends are signed on a connected BitBox (XBT ones only after
+ *  the check that they cannot be copied to BTC). */
 fun canSignWithBitBox(c: WalletConfig): Boolean =
-    c.hardware && c.chain == "btc" && (c.network == "mainnet" || c.network == "bitcoin")
+    c.hardware && (c.chain == "btc" || c.chain == "xbt") && (c.network == "mainnet" || c.network == "bitcoin")
 
 /** A phone holding only hardware and watch-only wallets has no app lock to ask; the approval on
  *  the device is the confirmation. */
 fun sendNeedsAuth(c: WalletConfig, noLock: Boolean): Boolean = !(noLock && canSignWithBitBox(c))
+
+/** The warning for coins whose key was exposed on the other chain: Split is offered to software
+ *  wallets only. */
+fun crossExposureWarning(c: WalletConfig): Int = when {
+    canSignWithBitBox(c) -> R.string.wallet_key_exposed_cross_bitbox
+    c.watchOnly || c.hardware -> R.string.wallet_key_exposed_cross_watch
+    else -> R.string.wallet_key_exposed_cross
+}
 
 /** The wallet an on-chain payment link opens in: a BTC one that can send (the selected one, else a
  *  software wallet, else a BitBox wallet), else any other wallet that can sign. */
@@ -104,6 +131,24 @@ fun onChainSendWallet(wallets: List<WalletConfig>, selectedId: String?): WalletC
         ?: btc.firstOrNull { !it.watchOnly }
         ?: btc.firstOrNull()
         ?: wallets.firstOrNull { !it.watchOnly && !it.isLightning }
+}
+
+/** Run [block] as a job that Cancel can end ([onStart] hands it over). Once [cancelled], whatever
+ *  stops it (the cancel itself, a closed link, an aborted download) is reported as declined; any
+ *  other cancellation or failure passes through. */
+internal suspend fun <T> awaitUnlessCancelled(
+    cancelled: () -> Boolean,
+    onStart: (Job) -> Unit,
+    block: suspend () -> T,
+): T = try {
+    coroutineScope {
+        val work = async { block() }
+        onStart(work)
+        work.await()
+    }
+} catch (e: Throwable) {
+    if (cancelled()) throw BitBoxException.Declined()
+    throw e
 }
 
 /** [prepare], [open] the device, [use] it. Null once [cancelled]: the device is then not opened,
@@ -1610,6 +1655,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     val seedWallets: List<WalletConfig> get() = wallets.filter { !it.watchOnly && !it.hardware && it.sealed != null && !it.isLightning }
 
     override fun onCleared() {
+        val link = bitboxLink
+        if (link != null) Thread({ runCatching { link.close() } }, "fortis-bitbox-close").start()
         // The Lightning nodes live in this process, not in the ViewModel: a node left running keeps
         // its wallet claimed, and the next ViewModel's start then fails with "already_running".
         val sessions = lnSessions.all
@@ -2010,48 +2057,61 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The first receive address, while the device shows it to compare. */
     var bitboxAddress by mutableStateOf<String?>(null); private set
     @Volatile private var bitboxLink: BitBoxUsbLink? = null
+    @Volatile private var bitboxJob: Job? = null
     @Volatile private var bitboxCancelled = false
+    private var bitboxRun = 0L
 
-    /** Stop waiting on the BitBox. Nothing is signed or sent after this. */
+    /** Stop waiting on the BitBox. Nothing is sent after this. */
     fun cancelBitBox() {
         if (!bitboxBusy) return
         bitboxCancelled = true
+        bitboxJob?.cancel()
         val link = bitboxLink ?: return
         viewModelScope.launch(Dispatchers.IO) { link.close() }
     }
 
     private suspend fun <P, T : Any> withBitBox(prepare: suspend () -> P, block: (BitBoxUsbLink, P) -> T): T {
         if (bitboxBusy) throw Exception(str(R.string.bitbox_busy))
+        val run = ++bitboxRun
         bitboxBusy = true
         bitboxCancelled = false
         try {
-            return runUnlessCancelled(
-                cancelled = { bitboxCancelled },
-                prepare = prepare,
-                open = {
-                    openBitBox(
-                        getApplication(),
-                        onCode = { bitboxCode = it },
-                        onAddress = { bitboxCode = null; bitboxAddress = it },
-                    ).also { bitboxLink = it }
-                },
-                use = { link, prepared -> withContext(Dispatchers.IO) { block(link, prepared) } },
-            ) ?: throw BitBoxException.Declined()
-        } catch (e: BitBoxException) {
-            // Closing the link makes the call fail as a connection error: report the cancel instead.
-            throw if (bitboxCancelled) BitBoxException.Declined() else e
+            return awaitUnlessCancelled(cancelled = { bitboxCancelled }, onStart = { bitboxJob = it }) {
+                runUnlessCancelled(
+                    cancelled = { bitboxCancelled },
+                    prepare = prepare,
+                    open = {
+                        openBitBox(
+                            getApplication(),
+                            onCode = { code ->
+                                viewModelScope.launch { if (bitboxRun == run && bitboxBusy) bitboxCode = code }
+                            },
+                            onAddress = { addr ->
+                                viewModelScope.launch {
+                                    if (bitboxRun == run && bitboxBusy) {
+                                        bitboxCode = null
+                                        bitboxAddress = addr
+                                    }
+                                }
+                            },
+                        ).also { bitboxLink = it }
+                    },
+                    use = { link, prepared -> withContext(Dispatchers.IO) { block(link, prepared) } },
+                ) ?: throw BitBoxException.Declined()
+            }
         } finally {
             bitboxBusy = false
             bitboxCode = null
             bitboxAddress = null
             bitboxLink = null
+            bitboxJob = null
         }
     }
 
     /** Read the plugged-in BitBox's BTC account and add it as a hardware wallet. */
-    fun connectBitBox(name: String) = wrap {
+    fun connectBitBox() = wrap {
         if (!canAddWallet) throw Exception(str(R.string.error_wallet_max, MAX_WALLETS))
-        requireFreeName(name, "btc") // before asking anything of the device
+        val name = freeWalletName(wallets, "BitBox", "btc") // can be renamed later
         val device = withBitBox(prepare = {}) { link, _ -> uniffi.wallet_ffi.bitboxReadAccount(link) }
         val account = importAccountText(device.xpub)
         hwOfferXbtFor = finishWatchOnly(
@@ -2061,13 +2121,39 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun signOnBitBox(plan: FundingPlan, b: Backend, s: WalletSession, c: WalletConfig): String {
         val psbt = plan.psbtBase64 ?: throw Exception(str(R.string.bitbox_no_psbt))
-        val signed = withBitBox(prepare = { plan.selected.map { it.txid }.distinct().map { b.rawTx(it) } }) { link, prevTxs ->
+        val signed = withBitBox(prepare = {
+            if (needsBtcCopyCheck(c.chain)) refuseIfCopyableToBtc(plan, b, s, c)
+            plan.selected.map { it.txid }.distinct().map { b.rawTx(it) }
+        }) { link, prevTxs ->
             uniffi.wallet_ffi.bitboxSign(link, s.xpub, c.masterFingerprint, plan.txHex, psbt, prevTxs)
         }
         if (c.masterFingerprint == null || c.masterFingerprint == "00000000") {
             updateConfig(c.id) { it.copy(masterFingerprint = signed.fingerprint) }
         }
         return signed.txHex
+    }
+
+    /** Stop an XBT send that would also be valid on BTC, or that cannot be checked. */
+    private suspend fun refuseIfCopyableToBtc(plan: FundingPlan, b: Backend, s: WalletSession, c: WalletConfig) {
+        // Its own id: the lookups must not replace the BTC wallet's cached backend and view.
+        val id = "btc-check:${c.id}"
+        val btc = (twinWallet(wallets, c) ?: c.copy(backendToken = null)).copy(id = id, chain = "btc")
+        val safe = try {
+            val server = overviewBackend(btc, s) as EsploraBackend
+            val parents = HashMap<String, uniffi.wallet_ffi.TxSpends>()
+            cannotReachBtc(
+                plan.selected.map { uniffi.wallet_ffi.SpentCoin(it.txid, it.vout) },
+                btcSpender = { server.confirmedSpender(it.txid, it.vout) },
+                xbtTx = { txid -> parents[txid] ?: uniffi.wallet_ffi.txSpends(b.rawTx(txid)).also { parents[txid] = it } },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw XbtSendRefused(str(R.string.bitbox_xbt_cant_check))
+        } finally {
+            overviewBackends.remove(id)
+        }
+        if (!safe) throw XbtSendRefused(str(R.string.bitbox_xbt_shared))
     }
 
     // --- manage ---
@@ -2144,6 +2230,24 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.save(clone)
         wallets = wallets + clone
+    }
+
+    /** Switch to a hardware wallet's twin on the other chain, adding it first (view-only, from the
+     *  same account key) if it is not there yet. */
+    fun openOtherChain(id: String) = wrap {
+        val c = wallets.firstOrNull { it.id == id } ?: return@wrap
+        val chain = c.otherChain ?: return@wrap
+        val twin = twinWallet(wallets, c) ?: run {
+            if (!canAddWallet) throw Exception(str(R.string.error_wallet_max, MAX_WALLETS))
+            val added = c.copy(
+                id = UUID.randomUUID().toString(), name = freeWalletName(wallets, c.name, chain),
+                chain = chain, backendToken = null, nextReceive = 0, nextChange = 0,
+            )
+            store.save(added)
+            wallets = wallets + added
+            added
+        }
+        selectWallet(twin.id)
     }
 
     /** Remove a wallet from the app. The seed is not destroyed — its recovery
@@ -2604,13 +2708,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val utxos = withCoinChoice(b.utxos(1u).filterNot { "${it.txid}:${it.vout}" in spent })
         require(utxos.isNotEmpty()) { str(R.string.error_no_coins) }
         s.setIndices(c.nextReceive, c.nextChange)
-        val opReturn = if (replayProtect && c.chain == "btc" && !sweep)
-            com.fortis.wallet.wallet.randomBytes(100) else null
+        val opReturn = if (replayProtect && c.chain == "btc") com.fortis.wallet.wallet.randomBytes(100) else null
         // From the backend now: the screen's status can be empty for a moment after unlocking.
         val serviceFee = if (noCommission) null else (b.servicePricing() ?: status?.pricing)?.let {
             uniffi.wallet_ffi.ServiceFee(it.address, it.bps.toUInt(), it.floorSat.toULong(), it.capSat.toULong())
         }
-        val plan = if (sweep) s.view.planSweep(utxos, to, feerate.toULong(), 1u, serviceFee)
+        val plan = if (sweep && opReturn != null) {
+            s.view.planSweepProtected(utxos, to, feerate.toULong(), 1u, opReturn, serviceFee)
+        } else if (sweep) s.view.planSweep(utxos, to, feerate.toULong(), 1u, serviceFee)
         else s.view.planPayment(
             utxos, listOf(uniffi.wallet_ffi.PayTo(to, amountSat.toULong())), feerate.toULong(), 1u, opReturn, serviceFee, feeFromAmount,
         )
@@ -3315,7 +3420,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** The text shown for [t], which is also reported to the server (see [reportError]). */
     private fun errorText(t: Throwable, where: String = "action"): String {
         // A decline or a missing cable is the user's doing, not a fault to report.
-        if (t !is BitBoxException.Declined && t !is BitBoxException.Connection && t !is BitBoxException.FirmwareTooOld) reportError(where, t)
+        if (t !is BitBoxException.Declined && t !is BitBoxException.Connection && t !is BitBoxException.FirmwareTooOld &&
+            t !is XbtSendRefused
+        ) reportError(where, t)
         return when (t) {
             is BitBoxException.Declined -> str(R.string.bitbox_declined)
             is BitBoxException.Connection -> str(R.string.bitbox_not_connected)

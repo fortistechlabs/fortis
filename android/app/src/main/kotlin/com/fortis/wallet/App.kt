@@ -74,6 +74,8 @@ fun FortisApp(vm: WalletViewModel = viewModel()) {
                 Phase.RevealSeed -> RevealSeedScreen(vm)
             }
         }
+        // Outside the screens: a payment link can switch wallet or screen while the BitBox waits.
+        com.fortis.wallet.ui.screens.BitBoxDialog(vm)
 
         // Back (button or edge swipe) goes to the previous screen; it never
         // leaves the app without asking. Dialogs and sheets handle their own.

@@ -70,7 +70,6 @@ fun HwConnectScreen(vm: WalletViewModel) {
 
         val account = found
         if (account == null) {
-            PrimaryButton(stringResource(R.string.hw_connect_bitbox), working = vm.bitboxBusy) { vm.connectBitBox(name) }
             ContinuousQrScanner(
                 ::onFrame,
                 Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(Fx.r)),
@@ -97,7 +96,6 @@ fun HwConnectScreen(vm: WalletViewModel) {
             }
         }
         ErrorText(vm.error)
-        BitBoxDialog(vm)
         Row(horizontalArrangement = Arrangement.spacedBy(Fx.s2)) {
             GhostButton(stringResource(R.string.action_back), Modifier.weight(1f)) { vm.cancelOnboard() }
             PrimaryButton(

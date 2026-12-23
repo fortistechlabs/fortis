@@ -208,7 +208,7 @@
     <string name="hw_scan_again">Scanner à nouveau</string>
     <string name="error_not_bip84">Ce n’est pas un compte Native SegWit (BIP-84). Sur votre appareil, exportez la clé publique du compte Native SegWit.</string>
     <string name="hw_offer_xbt_title">Ouvrir le portefeuille XBT correspondant ?</string>
-    <string name="hw_offer_xbt_body">Les adresses de votre appareil peuvent aussi détenir des XBT. fortis peut les afficher dans un portefeuille XBT en lecture seule avec les mêmes adresses.</string>
+    <string name="hw_offer_xbt_body">Les adresses de votre appareil peuvent aussi détenir des XBT. fortis peut ouvrir un portefeuille XBT avec les mêmes adresses, signé sur votre BitBox.</string>
     <string name="hw_offer_xbt_yes">Ouvrir le portefeuille XBT</string>
     <string name="action_not_now">Pas maintenant</string>
     <string name="hw_btc_bitbox">Les envois sont signés sur votre BitBox, branchée avec un câble USB. Les autres portefeuilles matériels restent en lecture seule.</string>
@@ -220,10 +220,15 @@
     <string name="bitbox_address">Vérifiez que votre BitBox affiche cette même adresse, puis confirmez-la dessus.</string>
     <string name="bitbox_busy">La BitBox est déjà en cours d’utilisation.</string>
     <string name="bitbox_no_psbt">Impossible de préparer ce paiement pour la BitBox.</string>
-    <string name="bitbox_declined">Annulé. Rien n’a été signé ni envoyé.</string>
+    <string name="bitbox_declined">Annulé. Rien n’a été envoyé.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Risque quantique : des fonds ont été dépensés sur l’autre chaîne (même graine) depuis %1$d adresse(s) détenant %2$s %3$s, leur clé publique est donc aussi exposée ici. Envoyez ces pièces vers une nouvelle adresse.</string>
     <string name="bitbox_not_connected">Impossible de joindre la BitBox. Branchez-la avec un câble USB, autorisez l’accès et fermez les autres applications qui l’utilisent.</string>
     <string name="bitbox_wrong_device">Cette BitBox contient un autre compte. Vérifiez l’appareil et la phrase secrète.</string>
-    <string name="hw_xbt_view_only">Lecture seule — votre portefeuille matériel ne peut pas signer de transactions XBT.</string>
+    <string name="send_replay_expiry">La protection est temporaire : elle cesse de fonctionner le 1er septembre 2027. D’ici là, déplacez aussi vos pièces XBT vers une nouvelle adresse.</string>
+    <string name="hw_xbt_bitbox">Les envois sont signés sur votre BitBox, branchée avec un câble USB. Seules les pièces qui ne peuvent pas être copiées sur BTC peuvent être envoyées.</string>
+    <string name="bitbox_xbt_shows_btc">Votre BitBox affiche ce paiement comme Bitcoin (BTC), mais il est envoyé sur XBT.</string>
+    <string name="bitbox_xbt_shared">Non envoyé. Ces pièces existent aussi sur BTC, ou pourraient y être copiées : ce paiement pourrait être répété avec vos BTC. Déplacez-les d’abord depuis votre portefeuille BTC avec la protection contre la réexécution, attendez la confirmation, puis renvoyez.</string>
+    <string name="bitbox_xbt_cant_check">Non envoyé. Impossible de vérifier les pièces sur BTC. Réessayez une fois connecté.</string>
     <string name="watch_title">Surveiller une adresse</string>
     <string name="watch_body">Collez une clé publique étendue (xpub) de niveau compte. Elle permet seulement de voir les adresses, le solde et l’historique de ce portefeuille — jamais d’en dépenser les fonds.</string>
     <string name="action_watch">Surveiller</string>

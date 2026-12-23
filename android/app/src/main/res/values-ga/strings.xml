@@ -101,7 +101,7 @@
     <string name="hw_scan_again">Scan arís</string>
     <string name="error_not_bip84">Ní cuntas Native SegWit (BIP-84) é sin. Ar do ghléas, easpórtáil eochair phoiblí an chuntais Native SegWit.</string>
     <string name="hw_offer_xbt_title">An oscail tú an sparán XBT comhfhreagrach?</string>
-    <string name="hw_offer_xbt_body">D\'fhéadfadh XBT a bheith ag seoltaí do ghléis freisin. Is féidir le fortis é a thaispeáint i sparán XBT amharc-amháin leis na seoltaí céanna.</string>
+    <string name="hw_offer_xbt_body">D’fhéadfadh XBT a bheith ar sheoltaí do ghléis freisin. Is féidir le fortis sparán XBT leis na seoltaí céanna a oscailt, sínithe ar do BitBox.</string>
     <string name="hw_offer_xbt_yes">Oscail sparán XBT</string>
     <string name="action_not_now">Ní anois</string>
     <string name="hw_btc_bitbox">Sínítear íocaíochtaí ar do BitBox, ceangailte le cábla USB. Fanann sparáin chrua-earraí eile mar amharc amháin.</string>
@@ -113,10 +113,15 @@
     <string name="bitbox_address">Seiceáil go dtaispeánann do BitBox an seoladh céanna seo, ansin deimhnigh air é.</string>
     <string name="bitbox_busy">Tá an BitBox in úsáid cheana.</string>
     <string name="bitbox_no_psbt">Níorbh fhéidir an íocaíocht seo a ullmhú don BitBox.</string>
-    <string name="bitbox_declined">Cealaíodh é. Níor síníodh ná níor seoladh aon rud.</string>
+    <string name="bitbox_declined">Cealaíodh é. Níor seoladh aon rud.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Riosca candamach: caitheadh ó %1$d seoladh ina bhfuil %2$s %3$s ar an slabhra eile (an síol céanna), mar sin tá a n-eochair phoiblí nochta anseo freisin. Seol na boinn sin chuig seoladh nua.</string>
     <string name="bitbox_not_connected">Níorbh fhéidir an BitBox a shroicheadh. Ceangail le cábla USB é, ceadaigh rochtain, agus dún aipeanna eile atá á úsáid.</string>
     <string name="bitbox_wrong_device">Tá cuntas eile ar an BitBox seo. Seiceáil an gléas agus an frása faire.</string>
-    <string name="hw_xbt_view_only">Amharc amháin — ní féidir le do sparán crua-earraí idirbhearta XBT a shíniú.</string>
+    <string name="send_replay_expiry">Cosaint shealadach í: stopfaidh sí ag obair ar 1 Meán Fómhair 2027. Roimhe sin, bog do bhoinn XBT chuig seoladh nua freisin.</string>
+    <string name="hw_xbt_bitbox">Sínítear seoltaí ar do BitBox, ceangailte le cábla USB. Ní féidir ach boinn nach féidir a chóipeáil go BTC a sheoladh.</string>
+    <string name="bitbox_xbt_shows_btc">Taispeánann do BitBox an íocaíocht seo mar Bitcoin (BTC), ach seoltar ar XBT í.</string>
+    <string name="bitbox_xbt_shared">Níor seoladh. Tá na boinn seo ar BTC freisin, nó d’fhéadfaí iad a chóipeáil ann, mar sin d’fhéadfaí an íocaíocht a athdhéanamh le do BTC. Bog ar dtús iad ó do sparán BTC le cosaint in aghaidh athimeartha, fan le deimhniú, ansin seol arís.</string>
+    <string name="bitbox_xbt_cant_check">Níor seoladh. Níorbh fhéidir na boinn a sheiceáil in aghaidh BTC. Triail arís nuair a bheidh tú ar líne.</string>
 
     <!-- watch-only -->
     <string name="watch_title">Déan faire ar sheoladh</string>

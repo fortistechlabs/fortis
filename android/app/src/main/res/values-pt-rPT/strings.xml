@@ -208,7 +208,7 @@
     <string name="hw_scan_again">Ler novamente</string>
     <string name="error_not_bip84">Esta não é uma conta Native SegWit (BIP-84). No seu dispositivo, exporte a chave pública da conta Native SegWit.</string>
     <string name="hw_offer_xbt_title">Abrir a carteira XBT correspondente?</string>
-    <string name="hw_offer_xbt_body">Os endereços do seu dispositivo também podem ter XBT. O fortis pode mostrá-los numa carteira XBT só de leitura com os mesmos endereços.</string>
+    <string name="hw_offer_xbt_body">Os endereços do seu dispositivo também podem ter XBT. O fortis pode abrir uma carteira XBT com os mesmos endereços, assinada no seu BitBox.</string>
     <string name="hw_offer_xbt_yes">Abrir carteira XBT</string>
     <string name="action_not_now">Agora não</string>
     <string name="hw_btc_bitbox">Os envios são assinados na sua BitBox, ligada por cabo USB. As outras carteiras de hardware continuam apenas de consulta.</string>
@@ -220,10 +220,15 @@
     <string name="bitbox_address">Confirme que a sua BitBox mostra este mesmo endereço e aceite-o nela.</string>
     <string name="bitbox_busy">A BitBox já está a ser utilizada.</string>
     <string name="bitbox_no_psbt">Não foi possível preparar este pagamento para a BitBox.</string>
-    <string name="bitbox_declined">Cancelado. Nada foi assinado nem enviado.</string>
+    <string name="bitbox_declined">Cancelado. Nada foi enviado.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Risco quântico: houve gastos na outra rede (mesma seed) a partir de %1$d endereço(s) com %2$s %3$s, por isso a sua chave pública também está exposta aqui. Envie essas moedas para um endereço novo.</string>
     <string name="bitbox_not_connected">Não foi possível aceder à BitBox. Ligue-a com um cabo USB, permita o acesso e feche outras aplicações que a estejam a utilizar.</string>
     <string name="bitbox_wrong_device">Esta BitBox tem outra conta. Verifique o dispositivo e a frase secreta.</string>
-    <string name="hw_xbt_view_only">Só de leitura — a sua carteira de hardware não consegue assinar transações XBT.</string>
+    <string name="send_replay_expiry">A proteção é temporária: deixa de funcionar a 1 de setembro de 2027. Antes disso, mova também as suas moedas XBT para um endereço novo.</string>
+    <string name="hw_xbt_bitbox">Os envios são assinados no seu BitBox, ligado por cabo USB. Só é possível enviar moedas que não possam ser copiadas para BTC.</string>
+    <string name="bitbox_xbt_shows_btc">O seu BitBox mostra este pagamento como Bitcoin (BTC), mas é enviado em XBT.</string>
+    <string name="bitbox_xbt_shared">Não enviado. Estas moedas também existem em BTC, ou poderiam ser copiadas para lá, pelo que o pagamento poderia ser repetido com os seus BTC. Primeiro mova-as da sua carteira BTC com proteção contra repetição, aguarde a confirmação e volte a enviar.</string>
+    <string name="bitbox_xbt_cant_check">Não enviado. Não foi possível verificar as moedas em BTC. Tente novamente quando tiver ligação.</string>
     <string name="watch_title">Observar um endereço</string>
     <string name="watch_body">Cole uma chave pública estendida (xpub) de nível de conta. Só permite ver os endereços, o saldo e o histórico desta carteira — nunca gastar a partir dela.</string>
     <string name="action_watch">Observar</string>

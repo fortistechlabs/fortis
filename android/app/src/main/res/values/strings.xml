@@ -101,7 +101,7 @@
     <string name="hw_scan_again">Scan again</string>
     <string name="error_not_bip84">That isn\'t a Native SegWit (BIP-84) account. On your device, export the Native SegWit account\'s public key.</string>
     <string name="hw_offer_xbt_title">Open the matching XBT wallet?</string>
-    <string name="hw_offer_xbt_body">Your device\'s addresses may also hold XBT. fortis can show it in a view-only XBT wallet with the same addresses.</string>
+    <string name="hw_offer_xbt_body">Your device\'s addresses may also hold XBT. fortis can open an XBT wallet with the same addresses, signed on your BitBox.</string>
     <string name="hw_offer_xbt_yes">Open XBT wallet</string>
     <string name="action_not_now">Not now</string>
     <string name="hw_btc_bitbox">Sends are signed on your BitBox, plugged in with a USB cable. Other hardware wallets stay view-only.</string>
@@ -113,10 +113,14 @@
     <string name="bitbox_address">Check that your BitBox shows this same address, then confirm on it.</string>
     <string name="bitbox_busy">The BitBox is already in use.</string>
     <string name="bitbox_no_psbt">This payment couldn\'t be prepared for the BitBox.</string>
-    <string name="bitbox_declined">Cancelled. Nothing was signed or sent.</string>
+    <string name="bitbox_declined">Cancelled. Nothing was sent.</string>
     <string name="bitbox_not_connected">Couldn\'t reach the BitBox. Plug it in with a USB cable, allow access, and close other apps using it.</string>
     <string name="bitbox_wrong_device">This BitBox holds a different account. Check the device and passphrase.</string>
-    <string name="hw_xbt_view_only">View only — your hardware wallet can\'t sign XBT transactions.</string>
+    <string name="send_replay_expiry">Protection is temporary: it stops working on 1 September 2027. Before then, also move your XBT coins to a new address.</string>
+    <string name="hw_xbt_bitbox">Sends are signed on your BitBox, plugged in with a USB cable. Only coins that can\'t be copied to BTC can be sent.</string>
+    <string name="bitbox_xbt_shows_btc">Your BitBox shows this payment as Bitcoin (BTC), but it is sent on XBT.</string>
+    <string name="bitbox_xbt_shared">Not sent. These coins also exist on BTC, or could be copied there, so this payment could be repeated with your BTC. First move them from your BTC wallet with replay protection on, wait for it to confirm, then send again.</string>
+    <string name="bitbox_xbt_cant_check">Not sent. The coins could not be checked against BTC. Try again when you are online.</string>
 
     <!-- watch-only -->
     <string name="watch_title">Watch an address</string>
@@ -219,6 +223,7 @@
     <string name="wallet_choose">Choose a wallet</string>
     <string name="wallet_key_exposed">Quantum risk: %1$d address(es) holding %2$s %3$s have already revealed their public key. Send those coins to a fresh address.</string>
     <string name="wallet_key_exposed_cross">Quantum risk: %1$d address(es) holding %2$s %3$s were spent from on the other chain (same seed), so their public key is exposed here too. Use Split to move them to a fresh address.</string>
+    <string name="wallet_key_exposed_cross_bitbox">Quantum risk: %1$d address(es) holding %2$s %3$s were spent from on the other chain (same seed), so their public key is exposed here too. Send those coins to a fresh address.</string>
     <string name="wallet_key_exposed_cross_watch">Quantum risk: %1$d address(es) holding %2$s %3$s were spent from on the other chain (same seed), so their public key is exposed here too. This wallet is watch-only: move those coins from the wallet or device that holds the keys.</string>
     <string name="wallet_key_exposed_move">Move to a fresh address</string>
     <string name="exposure_title">Quantum key check</string>

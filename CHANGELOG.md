@@ -4,8 +4,12 @@ Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
 ## Unreleased
 
+- BTC replay protection now stays on when you send all (Max) or choose the coins yourself. Before, those sends
+  had none.
 - BitBox02: connect it with a USB cable and send BTC, signing on the device. A hardware wallet added earlier by QR
-  code or pasted key can sign too, when the BitBox holds the same account. XBT stays view-only.
+  code or pasted key can sign too, when the BitBox holds the same account.
+- XBT sends can be signed on a BitBox too. Only coins that cannot be copied to BTC are sent.
+- BTC replay protection is now described as temporary: it stops working on 1 September 2027.
 
 ## 0.8.2 (51) — 2026-12-22
 
