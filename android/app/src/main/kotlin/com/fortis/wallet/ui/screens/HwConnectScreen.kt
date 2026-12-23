@@ -121,14 +121,20 @@ fun HwConnectScreen(vm: WalletViewModel) {
 fun BitBoxDialog(vm: WalletViewModel) {
     if (!vm.bitboxBusy) return
     val code = vm.bitboxCode
+    val address = vm.bitboxAddress
     AlertDialog(
         onDismissRequest = {}, // only Cancel stops it: a stray tap must not
         containerColor = Fx.panel,
         title = { Text("BitBox", color = Fx.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Fx.s3)) {
-                Text(stringResource(if (code != null) R.string.bitbox_code else R.string.bitbox_follow), color = Fx.textDim)
-                code?.let { Text(it, style = FxType.amount, color = Fx.text) }
+                val prompt = when {
+                    code != null -> R.string.bitbox_code
+                    address != null -> R.string.bitbox_address
+                    else -> R.string.bitbox_follow
+                }
+                Text(stringResource(prompt), color = Fx.textDim)
+                (code ?: address)?.let { Text(it, style = FxType.amount, color = Fx.text) }
             }
         },
         confirmButton = {

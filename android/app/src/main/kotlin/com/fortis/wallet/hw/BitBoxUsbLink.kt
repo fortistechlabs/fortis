@@ -48,6 +48,7 @@ class BitBoxUsbLink internal constructor(
     private val output: UsbEndpoint,
     private val connection: UsbDeviceConnection,
     private val onCode: (String) -> Unit,
+    private val onAddress: (String) -> Unit,
 ) : BitBoxUsb, Closeable {
     // Pairing keys for the encrypted channel to the device; backups are off for this app.
     private val prefs = context.getSharedPreferences("bitbox", Context.MODE_PRIVATE)
@@ -76,6 +77,8 @@ class BitBoxUsbLink internal constructor(
 
     override fun showPairingCode(code: String) = onCode(code)
 
+    override fun showAddress(address: String) = onAddress(address)
+
     /** Also cancels a call that is waiting on the device. */
     override fun close() {
         if (closed) return
@@ -88,7 +91,11 @@ class BitBoxUsbLink internal constructor(
 }
 
 /** Find the plugged-in BitBox, ask for USB permission if needed, and open it. */
-suspend fun openBitBox(context: Context, onCode: (String) -> Unit): BitBoxUsbLink {
+suspend fun openBitBox(
+    context: Context,
+    onCode: (String) -> Unit,
+    onAddress: (String) -> Unit,
+): BitBoxUsbLink {
     val app = context.applicationContext
     val manager = app.getSystemService(Context.USB_SERVICE) as UsbManager
     val device = manager.deviceList.values.firstOrNull { it.vendorId == VENDOR_ID && it.productId == PRODUCT_ID }
@@ -108,7 +115,7 @@ suspend fun openBitBox(context: Context, onCode: (String) -> Unit): BitBoxUsbLin
         connection.close()
         throw BitBoxException.Connection("the USB device is busy")
     }
-    return BitBoxUsbLink(app, manager, device, intf, input, output, connection, onCode)
+    return BitBoxUsbLink(app, manager, device, intf, input, output, connection, onCode, onAddress)
 }
 
 private suspend fun requestPermission(context: Context, manager: UsbManager, device: UsbDevice): Boolean =

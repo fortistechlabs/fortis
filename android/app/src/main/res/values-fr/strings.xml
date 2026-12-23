@@ -216,6 +216,8 @@
     <string name="bitbox_sign">Signer sur la BitBox</string>
     <string name="bitbox_follow">Suivez les instructions sur votre BitBox.</string>
     <string name="bitbox_code">Vérifiez que votre BitBox affiche ce code d’appairage, puis confirmez-le dessus.</string>
+    <string name="bitbox_old_firmware">Mettez à jour le micrologiciel de votre BitBox dans la BitBoxApp, puis réessayez.</string>
+    <string name="bitbox_address">Vérifiez que votre BitBox affiche cette même adresse, puis confirmez-la dessus.</string>
     <string name="bitbox_busy">La BitBox est déjà en cours d’utilisation.</string>
     <string name="bitbox_no_psbt">Impossible de préparer ce paiement pour la BitBox.</string>
     <string name="bitbox_declined">Annulé. Rien n’a été signé ni envoyé.</string>

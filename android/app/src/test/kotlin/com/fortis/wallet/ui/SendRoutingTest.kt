@@ -295,6 +295,9 @@ class SendRoutingTest {
         assertEquals(LightningLinkRoute.OnChain, lightningLinkRoute(listOf(btc), unified, "bitcoin", nowValid))
         assertEquals(LightningLinkRoute.OpenLightningWallet(ln.id), lightningLinkRoute(listOf(btc, ln), unified, "bitcoin", nowValid))
         assertEquals(LightningLinkRoute.CreateLightningWallet("ln"), lightningLinkRoute(emptyList(), unified, "bitcoin", nowValid))
+        // A BitBox wallet can pay it on-chain too.
+        val bitbox = WalletConfig("h", "BitBox", "btc", "mainnet", watchOnly = true, hardware = true)
+        assertEquals(LightningLinkRoute.OnChain, lightningLinkRoute(listOf(bitbox), unified, "bitcoin", nowValid))
     }
 
     @Test

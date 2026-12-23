@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import com.fortis.wallet.data.LN_CHAIN
+import com.fortis.wallet.canSignWithBitBox
 import com.fortis.wallet.data.WalletConfig
 import com.fortis.wallet.lightning.LnState
 import com.fortis.wallet.lightning.lightningWalletOf
@@ -182,7 +183,7 @@ fun lightningLinkRoute(
     val lnChain = com.fortis.wallet.lightning.lightningChainForTarget(lightningTargetChain(text, network, nowSecs), fromChain)
     lightningWalletOf(wallets, lnChain)?.let { return LightningLinkRoute.OpenLightningWallet(it.id) }
     val unified = runCatching { parseScan(text.trim(), network, nowSecs) }.getOrNull() is LnTarget.Unified
-    val canPayOnChain = lnChain == LN_CHAIN && wallets.any { it.chain == "btc" && !it.watchOnly }
+    val canPayOnChain = lnChain == LN_CHAIN && wallets.any { it.chain == "btc" && (!it.watchOnly || canSignWithBitBox(it)) }
     return if (unified && canPayOnChain) LightningLinkRoute.OnChain else LightningLinkRoute.CreateLightningWallet(lnChain)
 }
 

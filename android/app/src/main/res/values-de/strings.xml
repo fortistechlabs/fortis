@@ -216,6 +216,8 @@
     <string name="bitbox_sign">Auf der BitBox signieren</string>
     <string name="bitbox_follow">Folge den Anweisungen auf deiner BitBox.</string>
     <string name="bitbox_code">Prüfe, ob deine BitBox diesen Kopplungscode anzeigt, und bestätige ihn dort.</string>
+    <string name="bitbox_old_firmware">Aktualisiere die Firmware deiner BitBox in der BitBoxApp und versuche es erneut.</string>
+    <string name="bitbox_address">Prüfe, ob deine BitBox dieselbe Adresse anzeigt, und bestätige sie dort.</string>
     <string name="bitbox_busy">Die BitBox wird bereits verwendet.</string>
     <string name="bitbox_no_psbt">Diese Zahlung konnte nicht für die BitBox vorbereitet werden.</string>
     <string name="bitbox_declined">Abgebrochen. Nichts wurde signiert oder gesendet.</string>

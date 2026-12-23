@@ -109,6 +109,8 @@
     <string name="bitbox_sign">Sínigh ar an BitBox</string>
     <string name="bitbox_follow">Lean na treoracha ar do BitBox.</string>
     <string name="bitbox_code">Seiceáil go dtaispeánann do BitBox an cód péireála seo, ansin deimhnigh air é.</string>
+    <string name="bitbox_old_firmware">Nuashonraigh dochtearraí do BitBox sa BitBoxApp, agus bain triail eile as.</string>
+    <string name="bitbox_address">Seiceáil go dtaispeánann do BitBox an seoladh céanna seo, ansin deimhnigh air é.</string>
     <string name="bitbox_busy">Tá an BitBox in úsáid cheana.</string>
     <string name="bitbox_no_psbt">Níorbh fhéidir an íocaíocht seo a ullmhú don BitBox.</string>
     <string name="bitbox_declined">Cealaíodh é. Níor síníodh ná níor seoladh aon rud.</string>

@@ -25,6 +25,8 @@ pub enum BitBoxError {
     Declined,
     #[error("this BitBox holds a different account")]
     WrongDevice,
+    #[error("the BitBox firmware is too old")]
+    FirmwareTooOld,
     #[error("{reason}")]
     Failed { reason: String },
 }
@@ -49,6 +51,8 @@ pub trait BitBoxUsb: Send + Sync {
     fn load_pairing(&self) -> Option<String>;
     fn store_pairing(&self, json: String);
     fn show_pairing_code(&self, code: String);
+    /// Pairing is over and the device is showing this address for the user to compare.
+    fn show_address(&self, address: String);
 }
 
 #[derive(uniffi::Record)]
@@ -125,11 +129,16 @@ async fn read_identity(device: &Device) -> Result<(String, String), ApiError> {
 #[uniffi::export]
 pub fn bitbox_read_account(usb: Arc<dyn BitBoxUsb>) -> Result<BitBoxAccount, BitBoxError> {
     pollster::block_on(async {
-        let device = connect(usb).await.map_err(map_error)?;
+        let device = connect(usb.clone()).await.map_err(map_error)?;
         let (xpub, fingerprint) = read_identity(&device).await.map_err(map_error)?;
+        let address = first_address(&xpub)?;
+        usb.show_address(address.clone());
         let path = Keypath::try_from(FIRST_ADDRESS_PATH).map_err(map_error)?;
         let p2wpkh = bitbox_api::btc::make_script_config_simple(pb::btc_script_config::SimpleType::P2wpkh);
-        device.btc_address(pb::BtcCoin::Btc, &path, &p2wpkh, true).await.map_err(map_error)?;
+        let shown = device.btc_address(pb::BtcCoin::Btc, &path, &p2wpkh, true).await.map_err(map_error)?;
+        if shown != address {
+            return Err(failed("the BitBox showed a different address from its account"));
+        }
         Ok(BitBoxAccount { xpub, fingerprint })
     })
 }
@@ -167,6 +176,13 @@ pub fn bitbox_sign(
     })
 }
 
+/// The account's first receive address, as this wallet derives it.
+fn first_address(account_xpub: &str) -> Result<String, BitBoxError> {
+    let xpub = parse_account_xpub(account_xpub).map_err(failed)?;
+    let view = wallet_core::WalletView::new(ChainParams::bitcoin(), xpub);
+    Ok(view.address_at(0, 0).map_err(failed)?.to_string())
+}
+
 /// The connected device must hold the wallet's account. A wallet imported without a
 /// fingerprint is matched by its account key alone.
 fn check_device(
@@ -175,8 +191,11 @@ fn check_device(
     device_xpub: &str,
     device_fp: &str,
 ) -> Result<(), BitBoxError> {
-    let same_key = parse_account_xpub(wallet_xpub).map_err(failed)?
-        == parse_account_xpub(device_xpub).map_err(failed)?;
+    let wallet = parse_account_xpub(wallet_xpub).map_err(failed)?;
+    let device = parse_account_xpub(device_xpub).map_err(failed)?;
+    // Key and chain code decide every address; exports may leave the other xpub fields zeroed.
+    let same_key = wallet.public_key == device.public_key && wallet.chain_code == device.chain_code;
+    let wallet_fp = wallet_fp.filter(|fp| *fp != "00000000");
     if !same_key || wallet_fp.is_some_and(|fp| !fp.eq_ignore_ascii_case(device_fp)) {
         return Err(BitBoxError::WrongDevice);
     }
@@ -196,6 +215,7 @@ fn check_same_tx(plan_tx_hex: &str, signed: &Transaction) -> Result<(), BitBoxEr
 fn map_error(e: ApiError) -> BitBoxError {
     match e {
         ApiError::BitBox(DeviceError::UserAbort) | ApiError::NoisePairingRejected => BitBoxError::Declined,
+        ApiError::Version(_) => BitBoxError::FirmwareTooOld,
         ApiError::Communication(e) => BitBoxError::Connection { reason: e.to_string() },
         e => failed(e),
     }
@@ -227,6 +247,23 @@ mod tests {
     }
 
     #[test]
+    fn check_device_ignores_what_an_export_may_leave_out() {
+        let x = xpub(1);
+        // A UR export without a parent fingerprint imports with a zero one.
+        let mut bare: wallet_core::bitcoin::bip32::Xpub = x.parse().unwrap();
+        bare.parent_fingerprint = Default::default();
+        assert!(check_device(&bare.to_string(), None, &x, "aabbccdd").is_ok());
+        // "[00000000/84h/0h/0h]xpub" is a placeholder origin, not another device.
+        assert!(check_device(&x, Some("00000000"), &x, "aabbccdd").is_ok());
+    }
+
+    #[test]
+    fn first_address_matches_the_bip84_vector() {
+        let zpub = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
+        assert_eq!(first_address(zpub).unwrap(), "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu");
+    }
+
+    #[test]
     fn check_same_tx_allows_only_added_witnesses() {
         let plan = Transaction {
             version: wallet_core::bitcoin::transaction::Version::TWO,
@@ -240,6 +277,11 @@ mod tests {
         assert!(check_same_tx(&hex, &signed).is_ok());
         signed.output[0].value = Amount::from_sat(999);
         assert!(matches!(check_same_tx(&hex, &signed), Err(BitBoxError::Failed { .. })));
+    }
+
+    #[test]
+    fn old_firmware_is_its_own_error() {
+        assert!(matches!(map_error(ApiError::Version(">=9.24.0")), BitBoxError::FirmwareTooOld));
     }
 
     #[test]

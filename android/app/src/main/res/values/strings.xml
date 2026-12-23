@@ -109,6 +109,8 @@
     <string name="bitbox_sign">Sign on BitBox</string>
     <string name="bitbox_follow">Follow the instructions on your BitBox.</string>
     <string name="bitbox_code">Check that your BitBox shows this pairing code, then confirm on it.</string>
+    <string name="bitbox_old_firmware">Update your BitBox\'s firmware in the BitBoxApp, then try again.</string>
+    <string name="bitbox_address">Check that your BitBox shows this same address, then confirm on it.</string>
     <string name="bitbox_busy">The BitBox is already in use.</string>
     <string name="bitbox_no_psbt">This payment couldn\'t be prepared for the BitBox.</string>
     <string name="bitbox_declined">Cancelled. Nothing was signed or sent.</string>

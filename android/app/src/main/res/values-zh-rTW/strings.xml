@@ -215,6 +215,8 @@
     <string name="bitbox_sign">在 BitBox 上簽署</string>
     <string name="bitbox_follow">請依照 BitBox 上的指示操作。</string>
     <string name="bitbox_code">確認 BitBox 顯示的是此配對碼，然後在裝置上確認。</string>
+    <string name="bitbox_old_firmware">請在 BitBoxApp 中更新 BitBox 韌體，然後再試一次。</string>
+    <string name="bitbox_address">確認 BitBox 顯示的是同一個地址，然後在裝置上確認。</string>
     <string name="bitbox_busy">BitBox 正在使用中。</string>
     <string name="bitbox_no_psbt">無法為 BitBox 準備這筆付款。</string>
     <string name="bitbox_declined">已取消。沒有簽署或傳送任何內容。</string>

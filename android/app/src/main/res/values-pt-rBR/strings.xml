@@ -216,6 +216,8 @@
     <string name="bitbox_sign">Assinar na BitBox</string>
     <string name="bitbox_follow">Siga as instruções na sua BitBox.</string>
     <string name="bitbox_code">Confira se a sua BitBox mostra este código de pareamento e confirme nela.</string>
+    <string name="bitbox_old_firmware">Atualize o firmware da sua BitBox no BitBoxApp e tente novamente.</string>
+    <string name="bitbox_address">Confira se a sua BitBox mostra este mesmo endereço e confirme nela.</string>
     <string name="bitbox_busy">A BitBox já está em uso.</string>
     <string name="bitbox_no_psbt">Não foi possível preparar este pagamento para a BitBox.</string>
     <string name="bitbox_declined">Cancelado. Nada foi assinado nem enviado.</string>
