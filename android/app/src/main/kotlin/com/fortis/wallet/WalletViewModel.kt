@@ -18,6 +18,8 @@ import com.fortis.wallet.lightning.lightningWalletOf
 import com.fortis.wallet.lightning.offerOrNull
 import com.fortis.wallet.ui.fmtCoin
 import com.fortis.wallet.ui.pendingLinkRoute
+import com.fortis.wallet.hw.BitBoxUsbLink
+import com.fortis.wallet.hw.openBitBox
 import com.fortis.wallet.wallet.LightningSeedShared
 import com.fortis.wallet.wallet.OtherLightningSeed
 import com.fortis.wallet.wallet.LightningWalletExists
@@ -37,6 +39,7 @@ import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import uniffi.wallet_ffi.BitBoxException
 import uniffi.wallet_ffi.FundingPlan
 import uniffi.wallet_ffi.ImportedAccount
 import java.net.Proxy
@@ -84,6 +87,14 @@ private const val SUPPORT_LOG_TAIL = 250_000
  *  IPv4 connections on 443 (IPv6 only), mempool.space answered on both. */
 const val PUBLIC_BTC_ESPLORA = "https://mempool.space/api"
 const val PUBLIC_XBT_ESPLORA = "https://mempool.guide/api"
+
+/** A BTC hardware wallet: its sends are signed on a connected BitBox. */
+fun canSignWithBitBox(c: WalletConfig): Boolean =
+    c.hardware && c.chain == "btc" && (c.network == "mainnet" || c.network == "bitcoin")
+
+/** A phone holding only hardware and watch-only wallets has no app lock to ask; the approval on
+ *  the device is the confirmation. */
+fun sendNeedsAuth(c: WalletConfig, noLock: Boolean): Boolean = !(noLock && canSignWithBitBox(c))
 
 data class PlanPreview(
     val plan: FundingPlan, val feerate: ULong, val to: String,
@@ -1188,7 +1199,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val gen = lockGeneration
         return try {
             val session = if (c.watchOnly) {
-                WalletSession.watchOnly(c.chain, c.network, c.xpub ?: return null)
+                WalletSession.watchOnly(c.chain, c.network, c.xpub ?: return null).also {
+                    // Makes its plans carry a PSBT. Without a fingerprint on file, a placeholder:
+                    // signing replaces it with the connected device's.
+                    if (canSignWithBitBox(c)) it.view.setMasterFingerprint(c.masterFingerprint ?: "00000000")
+                }
             } else {
                 val secret = appSecret ?: return null
                 val (mnemonic, passphrase) = unsealSeed(c.sealed!!, c.salt!!, secret)
@@ -1761,6 +1776,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun lock() {
         lnSides.forEach { it.session.onRelocked() }
         appSecret = null
+        cancelBitBox()
         synchronized(lnKeys) {
             lockGeneration++
             lnKeys.values.forEach { it.close() }
@@ -1961,6 +1977,69 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         clearBack()
         resolvePhase()
         return id
+    }
+
+    /** A BitBox call is under way (connecting, or waiting for the user on the device). */
+    var bitboxBusy by mutableStateOf(false); private set
+    /** The pairing code to compare with the device, while it asks. */
+    var bitboxCode by mutableStateOf<String?>(null); private set
+    @Volatile private var bitboxLink: BitBoxUsbLink? = null
+    @Volatile private var bitboxCancelled = false
+
+    /** Stop waiting on the BitBox. Nothing is signed or sent after this. */
+    fun cancelBitBox() {
+        if (!bitboxBusy) return
+        bitboxCancelled = true
+        val link = bitboxLink ?: return
+        viewModelScope.launch(Dispatchers.IO) { link.close() }
+    }
+
+    private suspend fun <T> withBitBox(block: (BitBoxUsbLink) -> T): T {
+        if (bitboxBusy) throw Exception(str(R.string.bitbox_busy))
+        bitboxBusy = true
+        bitboxCancelled = false
+        try {
+            val link = openBitBox(getApplication()) { bitboxCode = it }
+            bitboxLink = link
+            val result = withContext(Dispatchers.IO) {
+                link.use {
+                    if (bitboxCancelled) throw BitBoxException.Declined()
+                    block(it)
+                }
+            }
+            if (bitboxCancelled) throw BitBoxException.Declined()
+            return result
+        } catch (e: BitBoxException) {
+            // Closing the link makes the call fail as a connection error: report the cancel instead.
+            throw if (bitboxCancelled) BitBoxException.Declined() else e
+        } finally {
+            bitboxBusy = false
+            bitboxCode = null
+            bitboxLink = null
+        }
+    }
+
+    /** Read the plugged-in BitBox's BTC account and add it as a hardware wallet. */
+    fun connectBitBox(name: String) = wrap {
+        if (!canAddWallet) throw Exception(str(R.string.error_wallet_max, MAX_WALLETS))
+        requireFreeName(name, "btc") // before asking anything of the device
+        val device = withBitBox { uniffi.wallet_ffi.bitboxReadAccount(it) }
+        val account = importAccountText(device.xpub)
+        hwOfferXbtFor = finishWatchOnly(
+            name, "btc", account.xpub, hardware = true, masterFingerprint = device.fingerprint,
+        )
+    }
+
+    private suspend fun signOnBitBox(plan: FundingPlan, b: Backend, s: WalletSession, c: WalletConfig): String {
+        val psbt = plan.psbtBase64 ?: throw Exception(str(R.string.bitbox_no_psbt))
+        val prevTxs = plan.selected.map { it.txid }.distinct().map { b.rawTx(it) }
+        val signed = withBitBox {
+            uniffi.wallet_ffi.bitboxSign(it, s.xpub, c.masterFingerprint, plan.txHex, psbt, prevTxs)
+        }
+        if (c.masterFingerprint == null) {
+            updateConfig(c.id) { it.copy(masterFingerprint = signed.fingerprint) }
+        }
+        return signed.txHex
     }
 
     // --- manage ---
@@ -3162,9 +3241,9 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun signAndSend() {
-        if (!reauth.consume()) throw Exception(str(R.string.reauth_needed))
         val p = pending!!; val b = active(); val s = session!!; val c = config!!
-        val signed = s.sign(p.plan.txHex, p.plan.selected)
+        if (sendNeedsAuth(c, settingUp) && !reauth.consume()) throw Exception(str(R.string.reauth_needed))
+        val signed = if (canSignWithBitBox(c)) signOnBitBox(p.plan, b, s, c) else s.sign(p.plan.txHex, p.plan.selected)
         // A deposit to the Lightning wallet: once it confirms it becomes channel funds.
         // Persisted before broadcast so a process crash or lost response during/after broadcast
         // cannot let sweepOrphanTransit mistake the deposit for an orphan transit balance.
@@ -3213,8 +3292,12 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** User-facing text for a failure; Lightning errors get their localized copy. */
     /** The text shown for [t], which is also reported to the server (see [reportError]). */
     private fun errorText(t: Throwable, where: String = "action"): String {
-        reportError(where, t)
+        // A decline or a missing cable is the user's doing, not a fault to report.
+        if (t !is BitBoxException.Declined && t !is BitBoxException.Connection) reportError(where, t)
         return when (t) {
+            is BitBoxException.Declined -> str(R.string.bitbox_declined)
+            is BitBoxException.Connection -> str(R.string.bitbox_not_connected)
+            is BitBoxException.WrongDevice -> str(R.string.bitbox_wrong_device)
             is uniffi.wallet_ffi.LnFfiException.AmountOutOfRange ->
                 str(R.string.ln_err_amount_out_of_range_range, (t.minMsat / 1000uL).toString(), (t.maxMsat / 1000uL).toString())
             is com.fortis.wallet.lightning.LnFfiError ->

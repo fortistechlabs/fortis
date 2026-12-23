@@ -159,6 +159,11 @@
     <string name="biometric_unlock_title">Unlock Fortis Wallet</string>
     <string name="reauth_title">Confirm it\'s you</string>
     <string name="reauth_password">Your app password</string>
+    <string name="bitbox_busy">The BitBox is already in use.</string>
+    <string name="bitbox_no_psbt">This payment couldn\'t be prepared for the BitBox.</string>
+    <string name="bitbox_declined">Cancelled. Nothing was signed or sent.</string>
+    <string name="bitbox_not_connected">Couldn\'t reach the BitBox. Plug it in with a USB cable, allow access, and close other apps using it.</string>
+    <string name="bitbox_wrong_device">This BitBox holds a different account. Check the device and passphrase.</string>
     <string name="reauth_needed">Confirm it\'s you first.</string>
     <string name="reauth_wrong">That password isn\'t right.</string>
     <string name="biometric_subtitle">Fortis Wallet</string>

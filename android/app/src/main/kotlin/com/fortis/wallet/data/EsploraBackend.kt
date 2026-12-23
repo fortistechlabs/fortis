@@ -753,6 +753,14 @@ class EsploraBackend(
         return seen.values.sortedByDescending { it.time }.take(count)
     }
 
+    override suspend fun rawTx(txid: String): String = withContext(Dispatchers.IO) {
+        send { Request.Builder().url("$base/tx/$txid/hex") }.use { r ->
+            val body = r.body?.string()?.trim().orEmpty()
+            check(r.isSuccessful) { body.ifBlank { "could not read a transaction (${r.code})" } }
+            body
+        }
+    }
+
     override suspend fun broadcast(rawHex: String): String = withContext(Dispatchers.IO) {
         send {
             Request.Builder().url("$base/tx")

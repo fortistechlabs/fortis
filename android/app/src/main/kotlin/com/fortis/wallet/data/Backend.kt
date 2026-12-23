@@ -72,6 +72,10 @@ interface Backend {
     suspend fun history(count: Int): List<HistoryEntry>
     suspend fun broadcast(rawHex: String): String
 
+    /** The raw transaction [txid] (hex); a hardware wallet needs the one behind each coin it spends. */
+    suspend fun rawTx(txid: String): String =
+        throw UnsupportedOperationException("this server can't return raw transactions")
+
     /** [balances] and [history] together, from one underlying fetch where the
      *  backend can manage it. Matters because a backend's "check anything new"
      *  step can be shared between the two (see `EsploraBackend.batchSnapshot`,
