@@ -47,7 +47,7 @@
   "biometric_setup_title": "Configurer le verrouillage de l'appli",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "Déverrouiller Fortis Wallet",
-  "bitbox_connect_body": "Connectez votre BitBox02 en USB. Elle ne fait que signer — cette appli ne voit jamais ses mots de récupération. Bitcoin (BTC) uniquement ; l’appareil ne peut pas signer pour le fork XBT.",
+  "bitbox_connect_body": "Branchez votre BitBox02 en USB. Elle ne fait que signer : cette application ne voit jamais ses mots de récupération. Vous l'ajoutez comme portefeuille Bitcoin (BTC) ; vous pouvez ensuite ajouter le portefeuille XBT correspondant dans les réglages.",
   "bitbox_connect_title": "Connecter la BitBox02",
   "bitbox_connecting": "Connexion…",
   "bitbox_pairing_body": "Vérifiez que ce code correspond à celui affiché sur votre BitBox02, puis confirmez sur l’appareil.",
@@ -88,7 +88,6 @@
   "dialog_reveal_title": "Afficher la phrase de récupération de %1$s?",
   "error_bitbox_cancelled": "Annulé sur la BitBox02.",
   "error_bitbox_not_found": "Impossible de trouver votre BitBox02. Vérifiez qu’elle est branchée et déverrouillée, et qu’aucune autre appli ne l’utilise.",
-  "error_bitbox_xbt_unsupported": "Les portefeuilles matériels BitBox02 ne peuvent signer que pour Bitcoin (BTC) — le fork XBT utilise un schéma de signature qu’aucun portefeuille matériel ne prend en charge.",
   "error_clone_exists": "« %1$s » est déjà sur %2$s.",
   "error_confirm_phrase": "Confirmez d’abord que vous avez noté la phrase de récupération.",
   "error_enter_amount": "saisissez un montant",
@@ -283,5 +282,12 @@
   },
   "xpub_loading": "chargement en cours — réessayez",
   "reauth_title": "Confirmez que c’est vous",
-  "reauth_password": "Votre mot de passe de l’app"
+  "reauth_password": "Votre mot de passe de l’app",
+  "send_replay_expiry": "La protection est temporaire : elle cesse de fonctionner le 1er septembre 2027. D’ici là, déplacez aussi vos pièces XBT vers une nouvelle adresse.",
+  "hw_xbt_bitbox": "Les envois sont signés sur votre BitBox. Seules les pièces qui ne peuvent pas être copiées sur BTC peuvent être envoyées.",
+  "bitbox_xbt_shows_btc": "Votre BitBox affiche ce paiement comme Bitcoin (BTC), mais il est envoyé sur XBT.",
+  "bitbox_xbt_shared": "Non envoyé. Ces pièces existent aussi sur BTC, ou pourraient y être copiées : ce paiement pourrait être répété avec vos BTC. Déplacez-les d’abord depuis votre portefeuille BTC avec la protection contre la réexécution, attendez la confirmation, puis renvoyez.",
+  "bitbox_xbt_cant_check": "Non envoyé. Impossible de vérifier les pièces sur BTC. Réessayez une fois connecté.",
+  "bitbox_wrong_device": "Cette BitBox contient un autre compte que celui de ce portefeuille. Vérifiez l’appareil, ainsi que la phrase secrète si vous en utilisez une.",
+  "bitbox_needs_explorer": "Cette connexion ne peut pas fournir ce dont la BitBox a besoin. Reconnectez le portefeuille dans les réglages."
 }

@@ -245,6 +245,49 @@ impl Wallet {
 /// PSBT's own `witness_utxo`, never trusted just because it's present. Rejects
 /// outright for any chain that doesn't use plain BIP-143 signing — see
 /// `wallet_core::psbt::finalize_externally_signed_psbt`'s doc.
+/// Ready a plan's PSBT for a BitBox: attach each input's previous transaction and name the device
+/// as the owner of the keys.
+#[wasm_bindgen(js_name = prepareForHardware)]
+pub fn prepare_for_hardware(psbt_base64: &str, fingerprint: &str, prev_tx_hexes: Vec<String>) -> Result<String, JsError> {
+    let prev_txs = prev_tx_hexes.iter().map(|h| tx_from_hex(h.trim())).collect::<Result<Vec<_>, _>>()?;
+    wallet_core::psbt::prepare_for_hardware(psbt_base64, fingerprint.parse().map_err(js)?, &prev_txs).map_err(js)
+}
+
+/// Whether the connected device holds the account this wallet watches.
+#[wasm_bindgen(js_name = sameAccount)]
+pub fn same_account(
+    account_xpub: &str,
+    fingerprint: Option<String>,
+    device_xpub: &str,
+    device_fingerprint: &str,
+) -> Result<bool, JsError> {
+    wallet_core::hw::same_account(account_xpub, fingerprint.as_deref(), device_xpub, device_fingerprint).map_err(js)
+}
+
+/// Throws unless the signed transaction is the confirmed one.
+#[wasm_bindgen(js_name = checkSameTx)]
+pub fn check_same_tx(plan_tx_hex: &str, signed_tx_hex: &str) -> Result<(), JsError> {
+    wallet_core::hw::check_same_tx(plan_tx_hex, signed_tx_hex).map_err(js)
+}
+
+/// `{ inputs: [{txid, vout}], unified }` of a raw transaction.
+#[wasm_bindgen(js_name = txSpends)]
+pub fn tx_spends(raw_hex: &str) -> Result<JsValue, JsError> {
+    #[derive(serde::Serialize)]
+    struct Coin {
+        txid: String,
+        vout: u32,
+    }
+    #[derive(serde::Serialize)]
+    struct Spends {
+        inputs: Vec<Coin>,
+        unified: bool,
+    }
+    let t = wallet_core::hw::tx_spends(raw_hex).map_err(js)?;
+    let inputs = t.inputs.into_iter().map(|(txid, vout)| Coin { txid, vout }).collect();
+    serde_wasm_bindgen::to_value(&Spends { inputs, unified: t.unified }).map_err(js)
+}
+
 #[wasm_bindgen(js_name = finalizeHardwareSignedPsbt)]
 pub fn finalize_hardware_signed_psbt(chain: &str, psbt_base64: &str) -> Result<String, JsError> {
     let tx = wallet_core::psbt::finalize_externally_signed_psbt(&params(chain)?, psbt_base64).map_err(js)?;
@@ -423,14 +466,16 @@ impl WalletView {
 
     /// Send the whole confirmed balance to `destAddress` (fee deducted, no change).
     /// `serviceFee` (optional) carves the hosted backend's fee out of the amount sent.
+    /// `opReturnHex` (optional): BTC replay protection, kept on the sweep.
     #[wasm_bindgen(js_name = planSweep)]
     pub fn plan_sweep(
-        &self,
+        &mut self,
         utxos: JsValue,
         dest_address: &str,
         feerate_sat_vb: u64,
         min_confirmations: u32,
         service_fee: JsValue,
+        op_return_hex: Option<String>,
     ) -> Result<JsValue, JsError> {
         let js_utxos: Vec<dto::JsUtxo> = serde_wasm_bindgen::from_value(utxos).map_err(js)?;
         let utxos: Vec<_> =
@@ -438,10 +483,14 @@ impl WalletView {
         let net = params(&self.chain)?.network;
         let dest = address_spk(dest_address, net)?;
         let sf = parse_service_fee(&service_fee, net)?;
-        let plan = self
-            .inner
-            .plan_sweep(&utxos, dest, feerate_sat_vb, min_confirmations, sf.as_ref())
-            .map_err(js)?;
+        let plan = match op_return_hex.filter(|h| !h.is_empty()) {
+            Some(h) => {
+                let data = hex::decode(h).map_err(js)?;
+                self.inner.plan_sweep_protected(&utxos, dest, feerate_sat_vb, min_confirmations, &data, sf.as_ref())
+            }
+            None => self.inner.plan_sweep(&utxos, dest, feerate_sat_vb, min_confirmations, sf.as_ref()),
+        }
+        .map_err(js)?;
         let mut js_plan = dto::JsFundingPlan::from_core(&plan);
         js_plan.psbt_base64 = self.try_build_psbt(&plan);
         serde_wasm_bindgen::to_value(&js_plan).map_err(js)

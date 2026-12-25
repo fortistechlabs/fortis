@@ -534,6 +534,25 @@ impl WalletView {
         Ok(assemble(selected, outs, fee, None, service_fee_sat))
     }
 
+    /// [`Self::plan_sweep`] carrying `op_return` (BTC replay protection): every coin confirmed
+    /// `min_confirmations` deep is spent, and the fees come out of what `dest` gets.
+    pub fn plan_sweep_protected(
+        &mut self,
+        utxos: &[Utxo],
+        dest: ScriptBuf,
+        feerate_sat_vb: u64,
+        min_confirmations: u32,
+        op_return: &[u8],
+        service_fee: Option<&ServiceFee>,
+    ) -> Result<FundingPlan> {
+        if op_return.is_empty() {
+            return Err(WalletError::InvalidInput("replay protection needs its data".into()));
+        }
+        let value = checked_sum(utxos.iter().filter(|u| u.confirmations >= min_confirmations).map(|u| u.value))?;
+        let outputs = vec![TxOut { value, script_pubkey: dest }, op_return_output(op_return)?];
+        self.plan_payment(utxos, outputs, feerate_sat_vb, min_confirmations, service_fee, true)
+    }
+
     /// Plan a transaction that funds `contract`'s HTLC output.
     pub fn plan_htlc_funding(
         &mut self,

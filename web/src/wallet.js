@@ -11,6 +11,8 @@ import init, {
   sealMnemonicWithPassword,
   unsealMnemonicWithPassword,
   finalizeHardwareSignedPsbt as wasmFinalizeHardwareSignedPsbt,
+  prepareForHardware as wasmPrepareForHardware, sameAccount as wasmSameAccount,
+  checkSameTx as wasmCheckSameTx, txSpends as wasmTxSpends,
   decodeInvoice as wasmDecodeInvoice,
   decodeOffer as wasmDecodeOffer,
 } from '../pkg/wallet_wasm.js';
@@ -69,6 +71,14 @@ export function unseal(sealed, saltHex, password) {
   const { m, p } = JSON.parse(json);
   return { mnemonic: m, passphrase: p || '' };
 }
+
+/** The shared hardware-signing rules (wallet-core's `hw`), for app.js. */
+export const prepareForHardware = (psbtBase64, fingerprint, prevTxHexes) =>
+  wasmPrepareForHardware(psbtBase64, fingerprint, prevTxHexes);
+export const sameAccount = (xpub, fingerprint, deviceXpub, deviceFingerprint) =>
+  wasmSameAccount(xpub, fingerprint || undefined, deviceXpub, deviceFingerprint);
+export const checkSameTx = (planTxHex, signedTxHex) => wasmCheckSameTx(planTxHex, signedTxHex);
+export const txSpends = (rawHex) => wasmTxSpends(rawHex);
 
 /** Finalize a PSBT that already carries a hardware signer's signature (e.g. a
  *  BitBox02's `btcSignPSBT` response — BIP-174 `partial_sigs`, not final
@@ -183,8 +193,10 @@ export class Session {
       !!feeFromAmount,
     );
   }
-  planSweep(utxos, destAddress, feerate, minConf, serviceFee) {
-    return this.view.planSweep(utxos, destAddress, BigInt(feerate), minConf >>> 0, serviceFee || undefined);
+  planSweep(utxos, destAddress, feerate, minConf, serviceFee, opReturnHex) {
+    return this.view.planSweep(
+      utxos, destAddress, BigInt(feerate), minConf >>> 0, serviceFee || undefined, opReturnHex || undefined,
+    );
   }
   /** Defense in depth — the real gate is that a watch-only wallet never
    *  shows a Send tab, so this should never actually be reached. */

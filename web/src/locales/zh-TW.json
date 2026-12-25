@@ -47,7 +47,7 @@
   "biometric_setup_title": "設定應用程式鎖",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "解鎖 Fortis Wallet",
-  "bitbox_connect_body": "透過 USB 連接你的 BitBox02。它只負責簽署——這個應用程式永遠看不到它的復原詞。僅支援比特幣（BTC）；這台裝置無法為 XBT 分叉簽署。",
+  "bitbox_connect_body": "透過 USB 連接你的 BitBox02。它只負責簽署——本應用程式永遠看不到它的復原助記詞。先新增為比特幣（BTC）錢包，之後可在設定中新增對應的 XBT 錢包。",
   "bitbox_connect_title": "連接 BitBox02",
   "bitbox_connecting": "連線中…",
   "bitbox_pairing_body": "請確認這組代碼與 BitBox02 上顯示的相同，然後在裝置上確認。",
@@ -87,7 +87,6 @@
   "dialog_reveal_title": "顯示 %1$s 的復原助記詞？",
   "error_bitbox_cancelled": "已在 BitBox02 上取消。",
   "error_bitbox_not_found": "找不到你的 BitBox02。請確認它已插上並解鎖，而且沒有其他應用程式正在使用它。",
-  "error_bitbox_xbt_unsupported": "BitBox02 硬體錢包只能為比特幣（BTC）簽署——XBT 分叉使用的簽章機制沒有任何硬體錢包支援。",
   "error_clone_exists": "「%1$s」已在 %2$s 上。",
   "error_confirm_phrase": "請先確認你已寫下復原助記詞。",
   "error_enter_amount": "請輸入金額",
@@ -281,5 +280,12 @@
   },
   "xpub_loading": "仍在載入——請重試",
   "reauth_title": "確認是你本人",
-  "reauth_password": "應用程式密碼"
+  "reauth_password": "應用程式密碼",
+  "send_replay_expiry": "保護是暫時的：2027 年 9 月 1 日起失效。請在此之前把你的 XBT 幣也轉到新位址。",
+  "hw_xbt_bitbox": "傳送交易在 BitBox 上簽署。只能傳送無法被複製到 BTC 的幣。",
+  "bitbox_xbt_shows_btc": "BitBox 會把這筆付款顯示為 Bitcoin (BTC)，但它是在 XBT 上傳送。",
+  "bitbox_xbt_shared": "未傳送。這些幣在 BTC 上也存在或可能被複製過去，這筆付款可能在 BTC 上用你的幣重放。請先在 BTC 錢包開啟重放保護把它們轉出，等待確認後再傳送。",
+  "bitbox_xbt_cant_check": "未傳送。無法在 BTC 上核對這些幣。請連上網路後再試。",
+  "bitbox_wrong_device": "此 BitBox 內的帳戶與本錢包不同。請檢查裝置；如果你使用密碼片語，也請一併檢查。",
+  "bitbox_needs_explorer": "目前的連線無法提供 BitBox 所需的資料。請在設定中重新連接該錢包。"
 }

@@ -6,6 +6,7 @@
 
 import { loadAddrTxs, saveAddrTxs } from './store.js';
 import { parsePrices } from './fiat.js';
+import { parseBtcSpender } from './hwsend.js';
 
 const GAP = 20; // stop scanning a branch after this many consecutive unused
 const CHUNK = 8; // parallel requests per batch
@@ -628,6 +629,20 @@ export class EsploraBackend {
       this._histFor = snap;
     }
     return this._hist.slice(0, count);
+  }
+
+  /** A transaction as raw hex: a hardware signer needs each input's previous transaction. */
+  async rawTx(txid) {
+    const r = await this._fetch(`/tx/${txid}/hex`);
+    const body = (await r.text()).trim();
+    if (!r.ok || !/^[0-9a-fA-F]+$/.test(body)) throw new Error(`explorer ${r.status}: could not read a transaction`);
+    return body;
+  }
+
+  /** The confirmed transaction spending an output, or null if this server knows of none. */
+  async confirmedSpender(txid, vout) {
+    const r = await this._fetch(`/tx/${txid}/outspend/${vout}`);
+    return parseBtcSpender(r.status, await r.text());
   }
 
   async broadcast(hex) {

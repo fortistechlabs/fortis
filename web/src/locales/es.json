@@ -47,7 +47,7 @@
   "biometric_setup_title": "Configurar el bloqueo de la app",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "Desbloquear Fortis Wallet",
-  "bitbox_connect_body": "Conecta tu BitBox02 por USB. Solo firma: esta app nunca ve sus palabras de recuperación. Solo Bitcoin (BTC); el dispositivo no puede firmar para el fork XBT.",
+  "bitbox_connect_body": "Conecta tu BitBox02 por USB. Solo firma: esta app nunca ve sus palabras de recuperación. Se añade como monedero Bitcoin (BTC); después puedes añadir el monedero XBT correspondiente en Ajustes.",
   "bitbox_connect_title": "Conectar BitBox02",
   "bitbox_connecting": "Conectando…",
   "bitbox_pairing_body": "Comprueba que este código coincide con el que muestra tu BitBox02 y confirma allí.",
@@ -88,7 +88,6 @@
   "dialog_reveal_title": "¿Mostrar la frase de recuperación de %1$s?",
   "error_bitbox_cancelled": "Cancelado en la BitBox02.",
   "error_bitbox_not_found": "No se encontró tu BitBox02. Comprueba que está conectada y desbloqueada, y que ninguna otra app la está usando.",
-  "error_bitbox_xbt_unsupported": "Los monederos de hardware BitBox02 solo pueden firmar para Bitcoin (BTC): el fork XBT usa un esquema de firma que ningún monedero de hardware admite.",
   "error_clone_exists": "«%1$s» ya está en %2$s.",
   "error_confirm_phrase": "Primero confirma que has apuntado la frase de recuperación.",
   "error_enter_amount": "introduce una cantidad",
@@ -283,5 +282,12 @@
   },
   "xpub_loading": "aún cargando: inténtalo de nuevo",
   "reauth_title": "Confirma que eres tú",
-  "reauth_password": "La contraseña de la app"
+  "reauth_password": "La contraseña de la app",
+  "send_replay_expiry": "La protección es temporal: deja de funcionar el 1 de septiembre de 2027. Antes, mueve también tus monedas XBT a una dirección nueva.",
+  "hw_xbt_bitbox": "Los envíos se firman en tu BitBox. Solo se pueden enviar monedas que no puedan copiarse a BTC.",
+  "bitbox_xbt_shows_btc": "Tu BitBox muestra este pago como Bitcoin (BTC), pero se envía en XBT.",
+  "bitbox_xbt_shared": "No enviado. Estas monedas también existen en BTC, o podrían copiarse allí, así que este pago podría repetirse con tus BTC. Muévelas antes desde tu monedero BTC con protección contra repetición, espera la confirmación y vuelve a enviar.",
+  "bitbox_xbt_cant_check": "No enviado. No se han podido comprobar las monedas en BTC. Inténtalo de nuevo cuando tengas conexión.",
+  "bitbox_wrong_device": "Esta BitBox tiene una cuenta distinta a la de este monedero. Comprueba el dispositivo y la frase de contraseña, si usas una.",
+  "bitbox_needs_explorer": "Esta conexión no puede proporcionar lo que necesita la BitBox. Vuelve a conectar el monedero en Ajustes."
 }

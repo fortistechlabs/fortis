@@ -47,7 +47,7 @@
   "biometric_setup_title": "App-Sperre einrichten",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "Fortis Wallet entsperren",
-  "bitbox_connect_body": "Verbinde deine BitBox02 per USB. Sie signiert nur – diese App sieht nie ihre Wiederherstellungswörter. Nur Bitcoin (BTC); das Gerät kann nicht für den XBT-Fork signieren.",
+  "bitbox_connect_body": "Verbinde deine BitBox02 per USB. Sie signiert nur – diese App sieht nie ihre Wiederherstellungswörter. Du fügst sie als Bitcoin-Wallet (BTC) hinzu; die passende XBT-Wallet kannst du danach in den Einstellungen hinzufügen.",
   "bitbox_connect_title": "BitBox02 verbinden",
   "bitbox_connecting": "Verbinden…",
   "bitbox_pairing_body": "Prüfe, ob dieser Code mit dem auf deiner BitBox02 übereinstimmt, und bestätige dann dort.",
@@ -88,7 +88,6 @@
   "dialog_reveal_title": "Wiederherstellungsphrase für %1$s anzeigen?",
   "error_bitbox_cancelled": "Auf der BitBox02 abgebrochen.",
   "error_bitbox_not_found": "Deine BitBox02 wurde nicht gefunden. Prüfe, ob sie angeschlossen und entsperrt ist und keine andere App sie geöffnet hat.",
-  "error_bitbox_xbt_unsupported": "BitBox02-Hardware-Wallets können nur für Bitcoin (BTC) signieren – der XBT-Fork nutzt ein Signaturverfahren, das keine Hardware-Wallet unterstützt.",
   "error_clone_exists": "„%1$s“ ist bereits auf %2$s.",
   "error_confirm_phrase": "Bestätige zuerst, dass du die Wiederherstellungsphrase aufgeschrieben hast.",
   "error_enter_amount": "gib einen Betrag ein",
@@ -283,5 +282,12 @@
   },
   "xpub_loading": "wird noch geladen – bitte erneut versuchen",
   "reauth_title": "Bestätige, dass du es bist",
-  "reauth_password": "Dein App-Passwort"
+  "reauth_password": "Dein App-Passwort",
+  "send_replay_expiry": "Der Schutz ist befristet: Ab dem 1. September 2027 wirkt er nicht mehr. Verschiebe vorher auch deine XBT-Coins an eine neue Adresse.",
+  "hw_xbt_bitbox": "Zahlungen werden auf deiner BitBox signiert. Nur Coins, die nicht nach BTC kopiert werden können, lassen sich senden.",
+  "bitbox_xbt_shows_btc": "Deine BitBox zeigt diese Zahlung als Bitcoin (BTC) an, gesendet wird sie aber auf XBT.",
+  "bitbox_xbt_shared": "Nicht gesendet. Diese Coins gibt es auch auf BTC, oder sie könnten dorthin kopiert werden; die Zahlung ließe sich mit deinen BTC wiederholen. Verschiebe sie zuerst aus deiner BTC-Wallet mit Replay-Schutz, warte auf die Bestätigung und sende dann erneut.",
+  "bitbox_xbt_cant_check": "Nicht gesendet. Die Coins konnten nicht mit BTC abgeglichen werden. Versuche es erneut, wenn du online bist.",
+  "bitbox_wrong_device": "Diese BitBox enthält ein anderes Konto als diese Wallet. Prüfe das Gerät und, falls du eine nutzt, die Passphrase.",
+  "bitbox_needs_explorer": "Diese Verbindung kann nicht liefern, was die BitBox braucht. Verbinde die Wallet in den Einstellungen neu."
 }

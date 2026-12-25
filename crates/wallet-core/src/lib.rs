@@ -23,6 +23,7 @@ pub mod chain;
 pub mod crypto;
 pub mod entropy;
 pub mod error;
+pub mod hw;
 pub mod htlc;
 pub mod keys;
 pub mod ln_account;

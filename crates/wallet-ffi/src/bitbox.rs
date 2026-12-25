@@ -13,7 +13,7 @@ use bitbox_api::{pb, CommunicationError, Keypath, NoiseConfigData};
 use wallet_core::bitcoin::consensus::{self, encode::deserialize_hex};
 use wallet_core::bitcoin::psbt::Psbt;
 use wallet_core::bitcoin::Transaction;
-use wallet_core::{parse_account_xpub, ChainParams};
+use wallet_core::ChainParams;
 
 const ACCOUNT_PATH: &str = "m/84'/0'/0'";
 const FIRST_ADDRESS_PATH: &str = "m/84'/0'/0'/0/0";
@@ -198,38 +198,26 @@ pub fn bitbox_sign(
 
 /// The account's first receive address, as this wallet derives it.
 fn first_address(account_xpub: &str) -> Result<String, BitBoxError> {
-    let xpub = parse_account_xpub(account_xpub).map_err(failed)?;
-    let view = wallet_core::WalletView::new(ChainParams::bitcoin(), xpub);
-    Ok(view.address_at(0, 0).map_err(failed)?.to_string())
+    wallet_core::hw::first_address(account_xpub).map_err(failed)
 }
 
-/// The connected device must hold the wallet's account. A wallet imported without a
-/// fingerprint is matched by its account key alone.
+/// The connected device must hold the wallet's account.
 fn check_device(
     wallet_xpub: &str,
     wallet_fp: Option<&str>,
     device_xpub: &str,
     device_fp: &str,
 ) -> Result<(), BitBoxError> {
-    let wallet = parse_account_xpub(wallet_xpub).map_err(failed)?;
-    let device = parse_account_xpub(device_xpub).map_err(failed)?;
-    // Key and chain code decide every address; exports may leave the other xpub fields zeroed.
-    let same_key = wallet.public_key == device.public_key && wallet.chain_code == device.chain_code;
-    let wallet_fp = wallet_fp.filter(|fp| *fp != "00000000");
-    if !same_key || wallet_fp.is_some_and(|fp| !fp.eq_ignore_ascii_case(device_fp)) {
-        return Err(BitBoxError::WrongDevice);
+    match wallet_core::hw::same_account(wallet_xpub, wallet_fp, device_xpub, device_fp).map_err(failed)? {
+        true => Ok(()),
+        false => Err(BitBoxError::WrongDevice),
     }
-    Ok(())
 }
 
-/// What was signed must spend and pay exactly what the confirm screen showed. A segwit txid
-/// covers everything but the witnesses.
+/// What was signed must spend and pay exactly what the confirm screen showed.
 fn check_same_tx(plan_tx_hex: &str, signed: &Transaction) -> Result<(), BitBoxError> {
-    let plan: Transaction = deserialize_hex(plan_tx_hex).map_err(failed)?;
-    if plan.compute_txid() != signed.compute_txid() {
-        return Err(failed("the signed transaction differs from the one confirmed"));
-    }
-    Ok(())
+    let signed = hex::encode(consensus::serialize(signed));
+    wallet_core::hw::check_same_tx(plan_tx_hex, &signed).map_err(failed)
 }
 
 fn map_error(e: ApiError, io_failed: bool) -> BitBoxError {

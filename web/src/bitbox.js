@@ -4,10 +4,8 @@
 // from a CDN at runtime). This is the only file that imports it; everything
 // else in the app calls through here.
 //
-// BTC only, forever: no generic hardware wallet's firmware can produce a
-// valid signature for the BLAKE2b/XBT chain — see wallet-core's psbt.rs
-// module doc for why (a structurally different sighash, not just a
-// different trailing flag byte). Every function here hardcodes coin 'btc'.
+// The device only ever signs as BTC (coin 'btc'). XBT accepts that same ordinary signature, so XBT
+// wallets sign here too — app.js first refuses any send that could be copied to BTC (hwsend.js).
 //
 // Loaded via dynamic import() on first use, not on every page load — the
 // bundle is ~345KB with no reason to pay that unless someone actually clicks
@@ -100,12 +98,14 @@ export function confirmFirstAddress(onPairingCode) {
   );
 }
 
-/** Sign an unsigned PSBT (base64, as built by planPayment/planSweep) on the
- *  device. Returns it with the device's signature attached but still not
- *  finalized (BIP-174 partial_sigs, not final witness data) — hand the
- *  result to wallet.js's finalizeHardwareSignedPsbt. No script-config is
- *  forced: this app only ever builds P2WPKH PSBTs, which the device infers
- *  on its own from each input's witness_utxo. */
-export function signPsbt(psbtBase64, onPairingCode) {
-  return withPairedDevice(onPairingCode, (paired) => paired.btcSignPSBT('btc', psbtBase64, undefined, 'default'));
+/** Sign a plan's PSBT on the device, in one session: `prepare(account)` gets the account the
+ *  connected device holds, throws if it is the wrong one, and returns the PSBT to sign. The result
+ *  carries the device's signatures but is not finalized — hand it to wallet.js's
+ *  finalizeHardwareSignedPsbt. No script-config is forced: this app only builds P2WPKH PSBTs. */
+export function signPsbt(prepare, onPairingCode) {
+  return withPairedDevice(onPairingCode, async (paired) => {
+    const fingerprint = await paired.rootFingerprint();
+    const xpub = await paired.btcXpub('btc', ACCOUNT_KEYPATH, 'zpub', false);
+    return paired.btcSignPSBT('btc', prepare({ fingerprint, xpub }), undefined, 'default');
+  });
 }

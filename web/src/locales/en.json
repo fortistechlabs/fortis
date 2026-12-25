@@ -47,7 +47,7 @@
   "biometric_setup_title": "Set up app lock",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "Unlock Fortis Wallet",
-  "bitbox_connect_body": "Connect your BitBox02 over USB. It only ever signs — this app never sees its recovery words. Bitcoin (BTC) only; the device can't sign for the XBT fork.",
+  "bitbox_connect_body": "Connect your BitBox02 over USB. It only ever signs — this app never sees its recovery words. You add it as a Bitcoin (BTC) wallet; you can then add the matching XBT wallet in Settings.",
   "bitbox_connect_title": "Connect BitBox02",
   "bitbox_connecting": "Connecting…",
   "bitbox_pairing_body": "Confirm this code matches what's shown on your BitBox02, then confirm there.",
@@ -88,7 +88,6 @@
   "dialog_reveal_title": "Show the recovery phrase for %1$s?",
   "error_bitbox_cancelled": "Cancelled on the BitBox02.",
   "error_bitbox_not_found": "Couldn't find your BitBox02. Check it's plugged in and unlocked, and that no other app has it open.",
-  "error_bitbox_xbt_unsupported": "BitBox02 hardware wallets can only sign for Bitcoin (BTC) — the XBT fork uses a signature scheme no hardware wallet supports.",
   "error_clone_exists": "“%1$s” is already on %2$s.",
   "error_confirm_phrase": "First confirm you've written the recovery phrase down.",
   "error_enter_amount": "enter an amount",
@@ -397,5 +396,12 @@
   "wln_pay_inflight": "A payment or withdrawal is still in progress. Check Activity before you try again.",
   "wln_send_err_wrong_chain": "This is for the other chain (BTC and XBT invoices are not interchangeable).",
   "wln_addr_unknown": "Could not check your Lightning address. Try again.",
-  "wln_send_domain_hint": "From this browser a Lightning address works for @%1$s. For other addresses, paste an invoice."
+  "wln_send_domain_hint": "From this browser a Lightning address works for @%1$s. For other addresses, paste an invoice.",
+  "send_replay_expiry": "Protection is temporary: it stops working on 1 September 2027. Before then, also move your XBT coins to a new address.",
+  "hw_xbt_bitbox": "Sends are signed on your BitBox. Only coins that can't be copied to BTC can be sent.",
+  "bitbox_xbt_shows_btc": "Your BitBox shows this payment as Bitcoin (BTC), but it is sent on XBT.",
+  "bitbox_xbt_shared": "Not sent. These coins also exist on BTC, or could be copied there, so this payment could be repeated with your BTC. First move them from your BTC wallet with replay protection on, wait for it to confirm, then send again.",
+  "bitbox_xbt_cant_check": "Not sent. The coins could not be checked against BTC. Try again when you are online.",
+  "bitbox_wrong_device": "This BitBox holds a different account from this wallet. Check the device, and its passphrase if you use one.",
+  "bitbox_needs_explorer": "This connection can't supply what the BitBox needs. Reconnect the wallet in Settings."
 }

@@ -12,9 +12,10 @@ import {
   newAppSecret, sealWithAppSecret, unsealWithAppSecret,
   wrapAppSecretWithPassword, unwrapAppSecretWithPassword,
   wrapAppSecretWithKey, unwrapAppSecretWithKey,
-  finalizeHardwareSignedPsbt,
+  finalizeHardwareSignedPsbt, prepareForHardware, sameAccount, checkSameTx, txSpends,
 } from './wallet.js';
 import * as bitbox from './bitbox.js';
+import { cannotReachBtc } from './hwsend.js';
 import { initLightning, resetLightning, renderLightningTab, lightningBusy } from './lightning-ui.js';
 import { isLnWallet, lnChainOf, lightningCreateButtons } from './lnlogic.js';
 import { EntropyPool } from './entropy.js';
@@ -678,8 +679,8 @@ async function bitboxErrorMessage(e) {
  *  manual xpub import — this app models a BitBox02 wallet as exactly a
  *  watch-only wallet (xpub + fingerprint) plus `hwType`, so ensureSession()
  *  and every planning/PSBT code path already treat it identically; only
- *  this file's UI ever looks at hwType. BTC only — no chain picker, see
- *  bitbox.js's module doc for why. */
+ *  this file's UI ever looks at hwType. Added as BTC; its XBT twin comes from
+ *  "also add on" in Settings. */
 async function finishHwWallet(name, account) {
   const wallet = {
     id: crypto.randomUUID(), name, chain: 'btc', network: 'mainnet', watchOnly: true,
@@ -1217,14 +1218,14 @@ function paneSend(w) {
     feeSeg,
     el('input', { id: 'customfee', placeholder: t('field_custom_feerate'), inputmode: 'numeric',
       value: d.customFee || '', oninput: (e) => (d.customFee = e.target.value) }),
-    w.chain === 'btc' && !d.sweep
+    w.chain === 'btc'
       ? el('label', { class: 'row', style: 'align-items:center;gap:.5rem' },
           el('input', { type: 'checkbox', style: 'width:auto;flex:0', checked: d.replayProtect,
             onchange: (e) => (d.replayProtect = e.target.checked) }),
           el('span', {}, t('send_replay_protect')))
       : null,
-    w.chain === 'btc' && !d.sweep && d.replayProtect
-      ? el('div', { class: 'hint' }, t('send_replay_note'))
+    w.chain === 'btc' && d.replayProtect
+      ? el('div', { class: 'hint' }, t('send_replay_note'), ' ', t('send_replay_expiry'))
       : null,
     detail.status?.pricing
       ? el('div', { class: 'hint' }, t('send_service_fee', (detail.status.pricing.bps / 100).toFixed(2), detail.status.pricing.floor_sat))
@@ -1270,7 +1271,7 @@ async function onReview(w) {
     if (!utxos.length) throw new Error(t('error_no_coins'));
 
     let opReturnHex;
-    if (w.chain === 'btc' && !d.sweep && d.replayProtect) {
+    if (w.chain === 'btc' && d.replayProtect) {
       opReturnHex = [...crypto.getRandomValues(new Uint8Array(100))]
         .map((b) => b.toString(16).padStart(2, '0')).join('');
     }
@@ -1279,16 +1280,44 @@ async function onReview(w) {
       ? { address: pricing.address, bps: pricing.bps, floor_sat: pricing.floor_sat, cap_sat: pricing.cap_sat }
       : undefined;
     const plan = d.sweep
-      ? session.planSweep(utxos, d.to, feerate, minConf, serviceFee)
+      ? session.planSweep(utxos, d.to, feerate, minConf, serviceFee, opReturnHex)
       : session.planPayment(
           utxos, [{ address: d.to, amount_sat: parseAmount(d.amount) }], feerate, minConf, opReturnHex, serviceFee,
         );
 
-    ui.pendingPlan = { plan, feerate, to: d.to, sweep: d.sweep, replayProtect: !!opReturnHex, walletId: w.id };
+    // For a BitBox, everything that needs the network happens now: the browser only opens the USB
+    // picker right after a click, so "Sign" must go straight to the device.
+    let prevTxs;
+    if (w.hwType === 'bitbox02') {
+      if (!backend.rawTx) throw new Error(t('bitbox_needs_explorer'));
+      if (w.chain === 'xbt') await refuseIfCopyableToBtc(w, backend, plan);
+      prevTxs = await Promise.all([...new Set(plan.selected.map((u) => u.txid))].map((id) => backend.rawTx(id)));
+    }
+
+    ui.pendingPlan = { plan, prevTxs, feerate, to: d.to, sweep: d.sweep, replayProtect: !!opReturnHex, walletId: w.id };
     renderConfirm();
   } catch (e) {
     err.textContent = String(e.message || e).replace(/^.*?: /, '');
   }
+}
+
+/** Stop an XBT send that would also be valid on BTC, or that cannot be checked. */
+async function refuseIfCopyableToBtc(w, xbt, plan) {
+  let safe;
+  try {
+    const own = w.backend?.kind === 'edge';
+    const url = (own ? w.backend.url : DEFAULT_EDGE).replace(/\/+$/, '');
+    let token = own ? w.backend.token : await edgeRegister(url);
+    const auth = { token, refresh: async () => (token = await edgeRegister(url)) };
+    const btc = new EsploraBackend(`${url}/btc`, null, w.network, auth, null);
+    safe = await cannotReachBtc(plan.selected, {
+      btcSpender: (c) => btc.confirmedSpender(c.txid, c.vout),
+      xbtTx: async (id) => txSpends(await xbt.rawTx(id)),
+    });
+  } catch {
+    throw new Error(t('bitbox_xbt_cant_check'));
+  }
+  if (!safe) throw new Error(t('bitbox_xbt_shared'));
 }
 
 function renderConfirm() {
@@ -1323,6 +1352,8 @@ function renderConfirm() {
         row(t('confirm_inputs'), tPlural('confirm_inputs_value', plan.selected.length)),
         ui.pendingPlan.replayProtect ? row(t('confirm_replay'), t('confirm_replay_value')) : null,
         row(t('confirm_total'), el('b', {}, usdTotal ? t('value_with_fiat', fmt(totalOut), unit, usdTotal) : `${fmt(totalOut)} ${unit}`))),
+      ui.pendingPlan.replayProtect ? el('p', { class: 'hint' }, t('send_replay_expiry')) : null,
+      w.hwType && w.chain === 'xbt' ? el('p', { class: 'hint' }, t('bitbox_xbt_shows_btc')) : null,
       noFingerprint ? el('p', { class: 'hint' }, t('error_no_fingerprint_on_file')) : null,
       el('div', { id: 'err', class: 'err' }, pendingErr || ''),
       el('div', { class: 'row' },
@@ -1380,11 +1411,18 @@ async function onHardwareSign() {
   ui.pendingPlan.busy = true;
   renderConfirm();
   try {
-    const { plan, walletId } = ui.pendingPlan;
+    const { plan, prevTxs, walletId } = ui.pendingPlan;
     const w = state.wallets.find((x) => x.id === walletId);
-    const signedPsbt = await bitbox.signPsbt(plan.psbt_base64, showBitboxPairingCode);
+    const signedPsbt = await bitbox.signPsbt((device) => {
+      if (!sameAccount(w.xpub, w.fingerprint, device.xpub, device.fingerprint)) {
+        throw new Error(t('bitbox_wrong_device'));
+      }
+      return prepareForHardware(plan.psbt_base64, device.fingerprint, prevTxs);
+    }, showBitboxPairingCode);
     ui.dialog = null;
-    const signedHex = finalizeHardwareSignedPsbt(w.chain, signedPsbt);
+    // An XBT send is signed and finalized as BTC: that is the signature the device makes.
+    const signedHex = finalizeHardwareSignedPsbt('btc', signedPsbt);
+    checkSameTx(plan.tx_hex, signedHex);
     const session = ensureSession(w);
     const backend = ensureBackend(w);
     const { txid } = await backend.broadcast(signedHex);
@@ -1586,11 +1624,8 @@ function renderVerifyCard() {
 
 function renderWalletCard(w) {
   const otherChain = w.chain === 'xbt' ? 'btc' : 'xbt';
-  // A BitBox02 (or any generic hardware wallet) can never sign for the XBT
-  // chain — see wallet-core's psbt.rs module doc — so cloning across chains
-  // is never offered for one, unlike an ordinary watch-only/seed wallet.
   const ln = isLnWallet(w); // a Lightning wallet has no xpub, no on-chain backend and no other chain to copy to
-  const canClone = !ln && state.wallets.length < MAX_WALLETS && !w.hwType
+  const canClone = !ln && state.wallets.length < MAX_WALLETS
     && !state.wallets.some((x) => x.chain === otherChain && x.name === w.name);
   const connLabel = !w.backend ? '—'
     : w.backend.kind === 'edge' ? 'fortis'
@@ -1601,7 +1636,7 @@ function renderWalletCard(w) {
       el('b', { style: 'font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere' }, w.name), el('span', { class: 'chip' }, ln ? t(w.chain === 'ln-xbt' ? 'wln_chain_ln_xbt' : 'wln_chain_ln') : UNIT[w.chain]),
       walletBadgeText(w) ? el('span', { class: 'chip' }, walletBadgeText(w)) : null),
     el('div', { class: 'hint' }, `${t('settings_connection')}: ${connLabel}`),
-    w.hwType ? el('div', { class: 'hint' }, t('error_bitbox_xbt_unsupported')) : null,
+    w.hwType && w.chain === 'xbt' ? el('div', { class: 'hint' }, t('hw_xbt_bitbox')) : null,
     el('div', { class: 'actions-wrap' },
       el('button', { onclick: () => actionRename(w.id) }, t('action_rename')),
       ln ? null : el('button', { onclick: () => actionCopyXpub(w.id) }, t('action_copy_xpub')),
@@ -1663,6 +1698,7 @@ function actionClone(id) {
       state.wallets.push(w.watchOnly ? {
         id: id2, name: w.name, chain: otherChain, network: w.network, watchOnly: true, xpub: w.xpub,
         fingerprint: w.fingerprint || null,
+        ...(w.hwType ? { hwType: w.hwType, hwProduct: w.hwProduct } : {}),
         next_receive: 0, next_change: 0,
         backend: w.backend?.kind === 'edge' ? { ...w.backend } : null,
       } : {

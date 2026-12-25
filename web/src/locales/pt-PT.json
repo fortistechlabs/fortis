@@ -47,7 +47,7 @@
   "biometric_setup_title": "Configurar o bloqueio da app",
   "biometric_subtitle": "Fortis Wallet",
   "biometric_unlock_title": "Desbloquear a Fortis Wallet",
-  "bitbox_connect_body": "Ligue a sua BitBox02 por USB. Ela apenas assina — esta app nunca vê as palavras de recuperação. Apenas Bitcoin (BTC); o dispositivo não consegue assinar para o fork XBT.",
+  "bitbox_connect_body": "Ligue o seu BitBox02 por USB. Ele só assina: esta aplicação nunca vê as palavras de recuperação. Adiciona-o como carteira Bitcoin (BTC); depois pode adicionar a carteira XBT correspondente nas Definições.",
   "bitbox_connect_title": "Ligar BitBox02",
   "bitbox_connecting": "A ligar…",
   "bitbox_pairing_body": "Confirme que este código corresponde ao apresentado na sua BitBox02 e confirme no dispositivo.",
@@ -88,7 +88,6 @@
   "dialog_reveal_title": "Mostrar a frase de recuperação de %1$s?",
   "error_bitbox_cancelled": "Cancelado na BitBox02.",
   "error_bitbox_not_found": "Não foi possível encontrar a sua BitBox02. Verifique se está ligada e desbloqueada, e se nenhuma outra app a está a usar.",
-  "error_bitbox_xbt_unsupported": "As carteiras de hardware BitBox02 só conseguem assinar para Bitcoin (BTC) — o fork XBT usa um esquema de assinatura que nenhuma carteira de hardware suporta.",
   "error_clone_exists": "“%1$s” já está em %2$s.",
   "error_confirm_phrase": "Confirme primeiro que anotou a frase de recuperação.",
   "error_enter_amount": "introduza um montante",
@@ -283,5 +282,12 @@
   },
   "xpub_loading": "ainda a carregar — tente novamente",
   "reauth_title": "Confirme que é você",
-  "reauth_password": "A palavra-passe da app"
+  "reauth_password": "A palavra-passe da app",
+  "send_replay_expiry": "A proteção é temporária: deixa de funcionar a 1 de setembro de 2027. Antes disso, mova também as suas moedas XBT para um endereço novo.",
+  "hw_xbt_bitbox": "Os envios são assinados no seu BitBox. Só é possível enviar moedas que não possam ser copiadas para BTC.",
+  "bitbox_xbt_shows_btc": "O seu BitBox mostra este pagamento como Bitcoin (BTC), mas é enviado em XBT.",
+  "bitbox_xbt_shared": "Não enviado. Estas moedas também existem em BTC, ou poderiam ser copiadas para lá, pelo que o pagamento poderia ser repetido com os seus BTC. Primeiro mova-as da sua carteira BTC com proteção contra repetição, aguarde a confirmação e volte a enviar.",
+  "bitbox_xbt_cant_check": "Não enviado. Não foi possível verificar as moedas em BTC. Tente novamente quando tiver ligação.",
+  "bitbox_wrong_device": "Este BitBox tem uma conta diferente da desta carteira. Verifique o dispositivo e a frase secreta, caso use uma.",
+  "bitbox_needs_explorer": "Esta ligação não consegue fornecer aquilo de que o BitBox precisa. Volte a ligar a carteira nas Definições."
 }
