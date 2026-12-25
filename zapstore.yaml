@@ -47,7 +47,8 @@ description: |
   - Fee presets or a custom sat/vB rate; "take the fees out of this amount"; sweep a whole balance.
   - History with a tap-through to a block explorer; approximate value in USD, EUR or 28 other currencies (Settings -> Currency).
   - Use your own server: point BTC, XBT or both at your own Esplora / mempool server (Settings -> Your server), so your addresses, balances and history never reach fortis. It's checked before it's used, there's no silent fallback to anyone else's, and sends through it pay no service fee.
-  - Connect a hardware wallet (Keystone, Passport, SeedSigner, Jade and others) as a view-only BTC wallet by scanning its account QR.
+  - BitBox02 over USB (new in 0.9): send BTC and XBT, signing on the device. An XBT send goes out only if its coins cannot be copied to BTC.
+  - Other hardware wallets (Keystone, Passport, SeedSigner, Jade and others) connect as view-only wallets by scanning their account QR.
   - Cross-chain replay protection: SIGHASH_UNIFIED on every XBT send (automatic), plus an oversized OP_RETURN on BTC sends (on by default since 0.8, optional per send).
   - Extra entropy from your hands: shake the phone, scribble on screen, or CPU-timing jitter, folded into the seed.
   - In 75 languages, picked in Settings or following your phone.
