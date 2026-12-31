@@ -1603,8 +1603,8 @@ internal fun HistoryList(
     val internalLabel = stringResource(R.string.history_internal)
     val lnSendLabel = stringResource(R.string.history_ln_send)
     val lnReceiveLabel = stringResource(R.string.history_ln_receive)
-    // The newest confirmed receipts, checked for whether the same transaction can be sent on the other chain.
-    val claimable = (if (vm.claimsAllowed) rows else emptyList()).filter { claimOffered(it, chain, network) }.take(CLAIM_CHECKS).map { it.id }
+    // Every confirmed receipt since the split, checked for whether the same transaction can be sent on the other chain.
+    val claimable = (if (vm.claimsAllowed) rows else emptyList()).filter { claimOffered(it, chain, network) }.map { it.id }
     LaunchedEffect(vm.selectedId, claimable) { claimable.forEach { vm.checkClaimFor(it) } }
     val otherUnit = if (chain == "btc") "XBT" else "BTC"
     var claimAsked by androidx.compose.runtime.saveable.rememberSaveable(vm.selectedId) { mutableStateOf<String?>(null) }
@@ -1763,8 +1763,6 @@ internal fun HistoryList(
     }
 }
 
-/** How many of the newest receipts are checked for a claim; older ones are not offered. */
-private const val CLAIM_CHECKS = 10
 
 /** Confirm sending the received payment [txid] on the other chain, then say why if it fails. */
 @Composable

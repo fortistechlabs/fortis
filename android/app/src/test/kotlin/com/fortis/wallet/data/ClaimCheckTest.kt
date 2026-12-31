@@ -112,7 +112,7 @@ class ClaimCheckTest {
 
     private val received = HistoryRow(
         id = "cc", lightning = false, send = false, amountSat = 5_000, feeSat = 0,
-        description = "", time = 1, confirmations = 1,
+        description = "", time = SPLIT_TIME, confirmations = 1,
     )
 
     @Test fun claimIsOfferedOnlyForConfirmedOnChainReceives() {
@@ -127,6 +127,7 @@ class ClaimCheckTest {
         assertFalse("nothing received", claimOffered(received.copy(amountSat = 0), "btc", "mainnet"))
         assertFalse("lightning chain", claimOffered(received, "btc-ln", "mainnet"))
         assertFalse("testnet", claimOffered(received, "btc", "testnet"))
+        assertFalse("before the split", claimOffered(received.copy(time = SPLIT_TIME - 1), "btc", "mainnet"))
     }
 
     private val address: (Int) -> Pair<String, String> = { "0014%02x".format(it) to "bc1q$it" }

@@ -59,11 +59,15 @@ suspend fun checkClaim(from: String, txid: String, watch: ChainWatch, spends: (S
     return Claim.Ready(hex, tx.outputs, spent.map { it.scriptPubkeyHex })
 }
 
-/** Whether [row], in a wallet on [chain], is a payment worth checking: received on-chain and confirmed. */
+/** 1 August 2026 UTC, just before BTC and XBT split: an earlier payment is on both chains already. */
+const val SPLIT_TIME = 1_785_542_400L
+
+/** Whether [row], in a wallet on [chain], is a payment worth checking: received on-chain and confirmed,
+ *  since the split. */
 fun claimOffered(row: HistoryRow, chain: String, network: String): Boolean =
     (chain == "btc" || chain == "xbt") && network == "mainnet" &&
         !row.lightning && !row.send && !row.internal && row.amountSat > 0 &&
-        !row.pending && !row.failed && row.confirmations >= 1
+        !row.pending && !row.failed && row.confirmations >= 1 && row.time >= SPLIT_TIME
 
 /** The addresses of a branch to look for the wallet's own coins on, given its counter [next]: at least
  *  as many as a scan covers. The counter alone falls short: the change one only moves with sends made

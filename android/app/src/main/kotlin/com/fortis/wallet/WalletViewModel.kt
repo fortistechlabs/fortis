@@ -2276,6 +2276,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     /** Checks under way: the open session each is for, and its txid. A wallet reopened after a lock
      *  has a new session, so its checks don't wait on the old one's. */
     private val claimChecks = HashSet<Pair<WalletSession, String>>()
+    /** One check at a time: a long history must not burst the server's rate limit. */
+    private val claimCheckMutex = kotlinx.coroutines.sync.Mutex()
 
     /** Each open session's own scripts, with the receive and change indices they cover; cleared by [lock].
      *  Deriving them for every wallet is slow, and several payments are checked at once. */
@@ -2307,20 +2309,24 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         if (!claimsAllowed || txid in claims || !claimOffered(c, txid) || !claimChecks.add(s to txid)) return
         viewModelScope.launch {
             try {
-                var claim = checkClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
-                // It also spends the user's coins (from another wallet, or a payjoin): not only a receipt.
-                if (claim is Claim.Ready && claim.spendsFrom(ownScripts())) claim = Claim.Impossible()
-                val pays = (claim as? Claim.Ready)?.let {
-                    withContext(Dispatchers.Default) {
-                        claimPays(it.outputs, ownIndices(c.nextReceive)) { i ->
-                            s.receiveAddress(i).let { a -> a.scriptPubkeyHex to a.address }
+                claimCheckMutex.withLock {
+                    // Queued behind the others: the wallet may have been left since.
+                    if (selectedId != c.id || session !== s) return@launch
+                    var claim = checkClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
+                    // It also spends the user's coins (from another wallet, or a payjoin): not only a receipt.
+                    if (claim is Claim.Ready && claim.spendsFrom(ownScripts())) claim = Claim.Impossible()
+                    val pays = (claim as? Claim.Ready)?.let {
+                        withContext(Dispatchers.Default) {
+                            claimPays(it.outputs, ownIndices(c.nextReceive)) { i ->
+                                s.receiveAddress(i).let { a -> a.scriptPubkeyHex to a.address }
+                            }
                         }
                     }
+                    // Another wallet may be in view by now, or this one locked: the answer is not for them.
+                    if (selectedId != c.id || session !== s) return@launch
+                    claims = claims + (txid to claim)
+                    if (pays != null) claimPays = claimPays + (txid to pays)
                 }
-                // Another wallet may be in view by now, or this one locked: the answer is not for them.
-                if (selectedId != c.id || session !== s) return@launch
-                claims = claims + (txid to claim)
-                if (pays != null) claimPays = claimPays + (txid to pays)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
