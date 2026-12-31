@@ -40,6 +40,7 @@ description: |
   - Every screen is kept out of screenshots, screen recordings and the recent-apps view.
   - Quantum key check (new in 0.8): a wallet warns when coins sit on an address whose public key is already on the chain, including through the same seed on the other chain, and works for watch-only wallets too. One tap moves them to a fresh address. Settings -> Quantum key check scans every on-chain wallet.
   - Split (new in 0.8): for a BTC and an XBT wallet from one seed, one transaction sends everything to a fresh address that is unused on both chains, so a transaction can't be replayed on the other chain.
+  - Claim (new in 0.10): when a payment you received on BTC or XBT can also be sent on the other chain, one tap does it and pays you the other coin. No signature needed, so it works for hardware and view-only wallets too.
   - Timelock: lock part of an on-chain BTC or XBT balance until a time you choose, from an hour to ten years. It's a Bitcoin Script on the chain itself, so nobody can spend those coins early, not you, not the app, not Fortis, and there is no early exit. A restored phrase finds your locks again. Details: https://fortistechlabs.com/timelock
   - 12- or 24-word BIP-39 phrase, BIP-84 native SegWit, optional passphrase.
   - Up to 10 named wallets, any mix of XBT and BTC, from the one phrase.
