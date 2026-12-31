@@ -15,10 +15,10 @@ use crate::htlc::HtlcContract;
 
 /// A 0-value `OP_RETURN` output carrying `data`.
 ///
-/// Opt-in BTC-side replay protection: the BLAKE2b fork caps datacarrier data at
-/// **82 bytes at consensus** (RDTS), so a Bitcoin transaction that includes an
-/// `OP_RETURN` larger than that is consensus-invalid on the fork and cannot be
-/// replayed there. Pass ~100 fresh random bytes. (Such an output is non-standard
+/// Opt-in BTC-side replay protection: the BLAKE2b fork caps an `OP_RETURN` output
+/// script at **83 bytes at consensus** (RDTS), opcodes included, so at most 80
+/// bytes of data in one push. A Bitcoin transaction that includes a longer one
+/// is consensus-invalid on the fork and cannot be replayed there. Pass ~100 fresh random bytes. (Such an output is non-standard
 /// on default Bitcoin relay too — broadcast via a node/service that accepts it.)
 pub fn op_return_output(data: &[u8]) -> Result<TxOut> {
     let push = PushBytesBuf::try_from(data.to_vec())
