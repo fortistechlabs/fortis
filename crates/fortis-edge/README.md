@@ -95,7 +95,8 @@ spent without paying again. Our clients add the fee to ordinary sends
 regardless, so as with the percentage above only a modified client gains.
 
 **Replays are exempt.** A transaction already confirmed on one chain may be
-broadcast on the other without paying the fee. When a broadcast pays none, the
+broadcast on the other without paying the fee. When a broadcast would otherwise
+be refused (it pays none and is not a Lightning, swap or timelock one), the
 edge computes its txid from the posted bytes and asks the other chain's upstream
 (`GET /tx/<txid>/status`; for BTC, the fallbacks too). Only a `200` answer with
 `"confirmed": true` exempts it: a failed lookup or anything else does not.

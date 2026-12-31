@@ -9,8 +9,10 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use bitcoin::hashes::Hash;
+use bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
 use bitcoin::{absolute::LockTime, transaction::Version, Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Txid, Witness};
 use common::{agent, bin, free_port, req, spawn, wait_up, TempDir};
+use lightning::ln::chan_utils::make_funding_redeemscript;
 use serde_json::Value;
 
 /// A mainnet P2WPKH address: the service-fee address.
@@ -18,6 +20,10 @@ const FEE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 
 fn hex(t: &Transaction) -> String {
     ::hex::encode(bitcoin::consensus::serialize(t))
+}
+
+fn pk(n: u8) -> PublicKey {
+    PublicKey::from_secret_key(&Secp256k1::new(), &SecretKey::from_slice(&[n; 32]).unwrap())
 }
 
 /// A send that pays no service fee; `n` makes each one distinct.
@@ -36,10 +42,11 @@ fn send(n: u8) -> Transaction {
 }
 
 /// A chain upstream on which `confirmed` are mined: `GET /tx/<id>/status`, and `POST /tx`
-/// records the body.
+/// records the body. `asked` is every status path it was queried for.
 struct Upstream {
     url: String,
     broadcast: Arc<Mutex<Vec<String>>>,
+    asked: Arc<Mutex<Vec<String>>>,
 }
 
 fn upstream(confirmed: Vec<Transaction>) -> Upstream {
@@ -47,6 +54,8 @@ fn upstream(confirmed: Vec<Transaction>) -> Upstream {
     let url = format!("http://{}", server.server_addr().to_ip().unwrap());
     let broadcast = Arc::new(Mutex::new(Vec::new()));
     let seen = broadcast.clone();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let queries = asked.clone();
     std::thread::spawn(move || {
         for mut r in server.incoming_requests() {
             let path = r.url().to_string();
@@ -57,6 +66,9 @@ fn upstream(confirmed: Vec<Transaction>) -> Upstream {
                 let _ = r.respond(tiny_http::Response::from_string("sent"));
                 continue;
             }
+            if path.ends_with("/status") {
+                queries.lock().unwrap().push(path.clone());
+            }
             let hit = confirmed.iter().any(|t| path == format!("/tx/{}/status", t.compute_txid()));
             let _ = match hit {
                 true => r.respond(tiny_http::Response::from_string(r#"{"confirmed":true}"#)),
@@ -64,7 +76,7 @@ fn upstream(confirmed: Vec<Transaction>) -> Upstream {
             };
         }
     });
-    Upstream { url, broadcast }
+    Upstream { url, broadcast, asked }
 }
 
 #[test]
@@ -104,6 +116,18 @@ fn only_a_transaction_confirmed_on_the_other_chain_is_broadcast_without_the_fee(
     let post = |chain: &str, t: &Transaction| {
         req(&a, "POST", &format!("{base}/{chain}/tx"), &[("Authorization", &auth)], Some(&hex(t)))
     };
+
+    // A channel close is exempt as Lightning: the other chain must not be waited on.
+    let mut close = send(4);
+    let funding = make_funding_redeemscript(&pk(2), &pk(3)).into_bytes();
+    close.input[0].witness = Witness::from_slice(&[vec![], vec![0x30; 72], vec![0x30; 72], funding]);
+    for (chain, other) in [("btc", &xbt), ("xbt", &btc)] {
+        let (s, b) = post(chain, &close);
+        assert_eq!(s, 200, "{chain}: a close passes: {b}");
+        assert!(other.asked.lock().unwrap().is_empty(), "{chain}: the other chain was asked about a close");
+    }
+    btc.broadcast.lock().unwrap().clear();
+    xbt.broadcast.lock().unwrap().clear();
 
     let (s, b) = post("xbt", &on_btc);
     assert_eq!(s, 200, "confirmed on BTC, replayed on XBT: {b}");

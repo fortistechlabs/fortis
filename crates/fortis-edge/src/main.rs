@@ -2045,20 +2045,20 @@ fn proxy_chain(req: &mut Request, st: &State, method: &Method, path: &str, query
             };
             // Opening a timelock is exempt too: its funding paid the fee (see timelock.rs).
             let lock_spend = timelock::is_lock_spend(&tx_hex);
-            // Looked up only when the fee is missing, so a paid send costs nothing extra.
-            let replay = !swap_spend && !lock_spend && p.check_tx_hex(&tx_hex).is_err() && {
-                let others: Vec<&Upstream> = match chain {
-                    "xbt" => st.btc.iter().chain(&st.btc_fallbacks).collect(),
-                    _ => st.xbt.iter().collect(),
+            if !swap_spend && !lock_spend {
+                // The other chain is asked only about a transaction that would be
+                // refused: a Lightning one (a force close, say) must not wait on it.
+                let replayed = || {
+                    let others: Vec<&Upstream> = match chain {
+                        "xbt" => st.btc.iter().chain(&st.btc_fallbacks).collect(),
+                        _ => st.xbt.iter().collect(),
+                    };
+                    is_replay(&others, &tx_hex)
                 };
-                is_replay(&others, &tx_hex)
-            };
-            if replay {
-                Metrics::inc(&st.metrics.fee_exempt_replay);
-            } else if !swap_spend && !lock_spend {
                 match fee_gate(p, upstream, &tx_hex) {
                     FeeGate::Pays => {}
                     FeeGate::LightningExempt => Metrics::inc(&st.metrics.fee_exempt_lightning),
+                    FeeGate::Refused(_) if replayed() => Metrics::inc(&st.metrics.fee_exempt_replay),
                     FeeGate::Refused(msg) => {
                         Metrics::inc(&st.metrics.fee_rejected);
                         return err(402, &msg);
@@ -2512,11 +2512,21 @@ fn is_replay(others: &[&Upstream], tx_hex: &str) -> bool {
 /// (mempool.space answers 200 `{"confirmed":false}` for a txid it has never seen.)
 fn confirmed_on(upstreams: &[&Upstream], txid: &bitcoin::Txid) -> bool {
     let path = format!("tx/{txid}/status");
-    upstreams.iter().any(|u| {
-        u.forward(&Method::Get, &path, "", &[]).is_ok_and(|r| {
-            r.status == 200
-                && serde_json::from_slice::<serde_json::Value>(&r.body).is_ok_and(|v| v["confirmed"] == true)
-        })
+    upstreams.iter().any(|u| match u.forward(&Method::Get, &path, "", &[]) {
+        Ok(r) if r.status == 200 => {
+            serde_json::from_slice::<serde_json::Value>(&r.body).is_ok_and(|v| v["confirmed"] == true)
+        }
+        // The error's text names the upstream (and could carry a key): not logged.
+        Ok(r) => {
+            if r.status >= 500 {
+                eprintln!("fortis-edge: replay lookup failed: upstream status {}", r.status);
+            }
+            false
+        }
+        Err(_) => {
+            eprintln!("fortis-edge: replay lookup failed: upstream unreachable");
+            false
+        }
     })
 }
 
