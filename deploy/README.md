@@ -67,6 +67,10 @@ On Linux, `deploy/systemd/*.service` run these under `systemd` with sandboxing â
 copy to `/etc/systemd/system/`, edit the `--rpc-auth` / `--allow-origin`, then
 `systemctl enable --now fortis-index fortis-edge`.
 
+**Upgrading:** redeploy `fortis-edge` before releasing an app version that needs it. The app version that adds
+"Claim on XBT/BTC" needs an edge that exempts replays from the service fee (see "Replays are exempt" in
+[`crates/fortis-edge/README.md`](../crates/fortis-edge/README.md)); an older one refuses every claim (402).
+
 ### Docker Compose
 
 ```sh

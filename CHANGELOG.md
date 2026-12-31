@@ -2,6 +2,17 @@
 
 Fortis Wallet (Android). Versions are `versionName (versionCode)`.
 
+## Unreleased
+
+- New: "Claim on XBT" and "Claim on BTC". A confirmed payment you received can sometimes be sent again on the other
+  chain, where it pays you the other coin at the same address. When it can, a button shows under it in History. It
+  needs no signature, so it works for hardware and watch-only wallets too, and there is no fee.
+- The claim button is not offered while your own server is switched on for BTC or XBT (the check would tell the
+  Fortis server which payments are yours), nor for a payment that came from another of your own wallets.
+- A scan through your own server or a public explorer now always reaches the newest address the wallet has given out.
+
+Release order: redeploy `fortis-edge` first. An older edge refuses claims.
+
 ## 0.9.0 (52) — 2026-12-25
 
 - BTC replay protection now stays on when you send all (Max) or choose the coins yourself. Before, those sends

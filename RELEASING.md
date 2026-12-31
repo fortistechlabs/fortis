@@ -21,6 +21,10 @@ Console declarations) is kept for whenever an org account exists.
 `android/app/build.gradle.kts` — `versionCode` **must increase every release**;
 bump `versionName` too. Add a `CHANGELOG.md` entry.
 
+If the release needs a newer server, **redeploy `fortis-edge` before shipping the app**. The release that adds
+"Claim on XBT/BTC" does: it relies on the edge letting a transaction confirmed on the other chain through without
+the service fee, and an older edge answers every claim with 402 (the app then says to try again later).
+
 ### 2. Build the signed APK
 
 ```powershell
