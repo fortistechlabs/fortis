@@ -41,7 +41,20 @@ pub struct TxSpends {
     /// `(txid, vout)` of each coin spent.
     pub inputs: Vec<(String, u32)>,
     pub unified: bool,
+    /// What it pays, in transaction order.
+    pub outputs: Vec<TxPays>,
+    /// An `OP_RETURN` output script is longer than XBT allows, so XBT rejects the transaction.
+    pub oversize_op_return: bool,
 }
+
+/// One output of a transaction.
+pub struct TxPays {
+    pub script_pubkey_hex: String,
+    pub value_sat: u64,
+}
+
+/// The longest `OP_RETURN` output script XBT accepts, in bytes.
+const XBT_MAX_OP_RETURN_SCRIPT: usize = 83;
 
 pub fn tx_spends(raw_hex: &str) -> Result<TxSpends> {
     let tx = tx(raw_hex)?;
@@ -53,5 +66,53 @@ pub fn tx_spends(raw_hex: &str) -> Result<TxSpends> {
                 && key.len() == 33 && matches!(key[0], 2 | 3))
     });
     let inputs = tx.input.iter().map(|i| (i.previous_output.txid.to_string(), i.previous_output.vout)).collect();
-    Ok(TxSpends { inputs, unified })
+    let outputs = tx
+        .output
+        .iter()
+        .map(|o| TxPays { script_pubkey_hex: o.script_pubkey.to_hex_string(), value_sat: o.value.to_sat() })
+        .collect();
+    let oversize_op_return = tx
+        .output
+        .iter()
+        .any(|o| o.script_pubkey.is_op_return() && o.script_pubkey.len() > XBT_MAX_OP_RETURN_SCRIPT);
+    Ok(TxSpends { inputs, unified, outputs, oversize_op_return })
+}
+
+#[cfg(test)]
+mod tests {
+    use bitcoin::absolute::LockTime;
+    use bitcoin::consensus::encode::serialize_hex;
+    use bitcoin::transaction::Version;
+    use bitcoin::{Amount, ScriptBuf, Transaction, TxOut};
+
+    use super::tx_spends;
+    use crate::wallet::op_return_output;
+
+    fn hex(output: Vec<TxOut>) -> String {
+        serialize_hex(&Transaction { version: Version::TWO, lock_time: LockTime::ZERO, input: vec![], output })
+    }
+
+    fn pays(value: u64, script: Vec<u8>) -> TxOut {
+        TxOut { value: Amount::from_sat(value), script_pubkey: ScriptBuf::from(script) }
+    }
+
+    #[test]
+    fn an_op_return_over_83_bytes_is_flagged() {
+        for (data, script_len, oversize) in [(80, 83, false), (81, 84, true), (100, 103, true)] {
+            let out = op_return_output(&vec![7u8; data]).unwrap();
+            assert_eq!(out.script_pubkey.len(), script_len);
+            // Behind a payment, so every output has to be looked at.
+            let t = tx_spends(&hex(vec![pays(1000, vec![0x51]), out])).unwrap();
+            assert_eq!(t.oversize_op_return, oversize, "{data} data bytes");
+        }
+        // The limit is on OP_RETURN only.
+        assert!(!tx_spends(&hex(vec![pays(1000, vec![0x51; 100])])).unwrap().oversize_op_return);
+    }
+
+    #[test]
+    fn outputs_are_reported_in_order() {
+        let t = tx_spends(&hex(vec![pays(2000, vec![0x00, 0x14, 0xab]), pays(1000, vec![0x51])])).unwrap();
+        let got: Vec<_> = t.outputs.iter().map(|o| (o.script_pubkey_hex.as_str(), o.value_sat)).collect();
+        assert_eq!(got, [("0014ab", 2000), ("51", 1000)]);
+    }
 }

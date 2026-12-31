@@ -714,6 +714,17 @@ pub struct SpentCoin {
 pub struct TxSpends {
     pub inputs: Vec<SpentCoin>,
     pub unified: bool,
+    /// What it pays, in transaction order.
+    pub outputs: Vec<TxPays>,
+    /// An `OP_RETURN` output script is longer than XBT allows, so XBT rejects the transaction.
+    pub oversize_op_return: bool,
+}
+
+/// One output of a transaction.
+#[derive(uniffi::Record)]
+pub struct TxPays {
+    pub script_pubkey_hex: String,
+    pub value_sat: u64,
 }
 
 /// Read [`TxSpends`] from a raw transaction.
@@ -721,5 +732,7 @@ pub struct TxSpends {
 pub fn tx_spends(raw_hex: String) -> Result<TxSpends> {
     let t = wallet_core::hw::tx_spends(&raw_hex)?;
     let inputs = t.inputs.into_iter().map(|(txid, vout)| SpentCoin { txid, vout }).collect();
-    Ok(TxSpends { inputs, unified: t.unified })
+    let outputs =
+        t.outputs.into_iter().map(|o| TxPays { script_pubkey_hex: o.script_pubkey_hex, value_sat: o.value_sat }).collect();
+    Ok(TxSpends { inputs, unified: t.unified, outputs, oversize_op_return: t.oversize_op_return })
 }

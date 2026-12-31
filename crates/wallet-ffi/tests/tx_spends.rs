@@ -54,3 +54,11 @@ fn a_witness_that_is_not_a_p2wpkh_signature_proves_nothing() {
     assert!(!tx_spends(hex(vec![odd])).unwrap().unified);
     assert!(tx_spends("zz".into()).is_err());
 }
+
+#[test]
+fn reports_what_is_paid_and_an_oversized_op_return() {
+    let t = tx_spends(hex(vec![input(1, 0x01)])).unwrap();
+    assert_eq!(t.outputs.len(), 1);
+    assert_eq!((t.outputs[0].script_pubkey_hex.as_str(), t.outputs[0].value_sat), ("", 1000));
+    assert!(!t.oversize_op_return);
+}

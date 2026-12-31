@@ -21,7 +21,7 @@ class XbtReplayCheckTest {
     }
 
     private fun coin(txid: String) = SpentCoin(txid, 0u)
-    private fun tx(vararg inputs: SpentCoin, unified: Boolean = false) = TxSpends(inputs.toList(), unified)
+    private fun tx(vararg inputs: SpentCoin, unified: Boolean = false) = TxSpends(inputs.toList(), unified, emptyList(), false)
 
     @Test fun aCoinAlreadySpentOnBtcCannotBeCopiedThere() {
         assertTrue(safe(coin("a"), btcSpends = mapOf(coin("a") to "split")))
