@@ -229,13 +229,14 @@
     <string name="bitbox_xbt_shared">未傳送。這些幣在 BTC 上也存在或可能被複製過去，這筆付款可能在 BTC 上用你的幣重放。請先在 BTC 錢包開啟重放保護把它們轉出，等待確認後再傳送。</string>
     <string name="bitbox_xbt_cant_check">未傳送。無法在 BTC 上核對這些幣。請連上網路後再試。</string>
     <string name="claim_on">在 %1$s 上領取</string>
-    <string name="claim_body">同一筆付款也可以在 %1$s 上傳送，並在那裡再次付到你的同一地址。這個錢包不會轉出任何資金，也沒有手續費。</string>
+    <string name="claim_body">這會在 %1$s 上重新傳送付款人的原始付款，並在那裡再次付到你的同一地址。此操作無法復原。這個錢包不會轉出任何資金，也沒有手續費。</string>
     <string name="claim_adds_wallet">你沒有使用這些金鑰的 %1$s 錢包。將為你新增一個。</string>
     <string name="claim_done">已領取。這筆付款正在 %1$s 上等待確認。</string>
     <string name="claim_already">這筆付款已在 %1$s 上。</string>
     <string name="claim_gone">未領取。這筆付款已無法在 %1$s 上傳送。</string>
     <string name="claim_refused">未領取。%1$s 拒絕了這筆付款：%2$s</string>
     <string name="claim_no_answer">%1$s 沒有回應，領取可能未成功。請連上網路後再試。</string>
+    <string name="claim_not_now">未領取。目前無法在 %1$s 上領取這筆付款。請稍後再試。</string>
     <string name="watch_title">觀察地址</string>
     <string name="watch_body">貼上帳戶層級的延伸公鑰（xpub）。它只能查看這個錢包的地址、餘額和紀錄——永遠無法從中花費。</string>
     <string name="action_watch">觀察</string>

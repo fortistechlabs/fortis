@@ -1,5 +1,9 @@
 package com.fortis.wallet.lock
 
+import com.fortis.wallet.data.BroadcastRefused
+import com.fortis.wallet.data.BroadcastUnanswered
+import com.fortis.wallet.data.BroadcastUnpaid
+
 /**
  * Timelocks ("Lock"): coins on-chain that nobody can spend until a time, enforced by Script (see
  * `wallet_core::timelock`). This file is the rules the screens and the view model share; nothing here
@@ -198,4 +202,11 @@ fun lockErrorKind(raw: String?): LockErrorKind {
         m.isEmpty() || m.startsWith("{") || m.startsWith("[") || m.contains("\"error\"") -> LockErrorKind.GENERIC
         else -> LockErrorKind.AS_IS
     }
+}
+
+/** [lockErrorKind] of a failure. What a failed broadcast says is the server's text, no longer in its JSON. */
+fun lockErrorKind(e: Throwable): LockErrorKind {
+    val kind = lockErrorKind(e.message)
+    val broadcast = e is BroadcastRefused || e is BroadcastUnpaid || e is BroadcastUnanswered
+    return if (broadcast && kind != LockErrorKind.SERVICE_FEE) LockErrorKind.GENERIC else kind
 }

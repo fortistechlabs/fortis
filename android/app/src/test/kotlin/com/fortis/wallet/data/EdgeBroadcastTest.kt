@@ -52,6 +52,17 @@ class EdgeBroadcastTest {
             val e = failure(code, """{"error":"rate limit exceeded"}""")
             assertFalse("$code: $e", e is BroadcastRefused)
             assertEquals("rate limit exceeded", e.message)
+            assertTrue("$code: $e", e is BroadcastUnanswered)
         }
+    }
+
+    @Test fun anUnpaidServiceFeeKeepsItsWordsButIsNotARefusal() {
+        val e = failure(402, """{"error":"transaction must pay the service fee: at least 400 sat to bc1q"}""")
+        assertTrue("$e", e is BroadcastUnpaid)
+        assertEquals("transaction must pay the service fee: at least 400 sat to bc1q", e.message)
+    }
+
+    @Test fun onlyTheNodes400IsARefusal() {
+        for (code in listOf(401, 402, 403, 404, 413)) assertFalse("$code", failure(code, "no") is BroadcastRefused)
     }
 }

@@ -15,6 +15,12 @@ data class TxOutInfo(val valueSat: Long, val scriptPubkeyHex: String, val confir
 /** The node turned a transaction down; [message] is its reason. */
 class BroadcastRefused(message: String) : IllegalStateException(message)
 
+/** The server did not pass a transaction on, for want of its service fee; [message] is its text. */
+class BroadcastUnpaid(message: String) : IllegalStateException(message)
+
+/** The server or its node gave no verdict on a transaction; [message] is what it said instead. */
+class BroadcastUnanswered(message: String) : IOException(message)
+
 /** What the timelock engine reads from (and sends to) the two chains. `chain` is
  *  "btc" or "xbt". */
 interface ChainWatch {
@@ -37,8 +43,8 @@ interface ChainWatch {
     /** `[target6, max(target1, 2 × target6)]`, sat/vB. */
     suspend fun feerates(chain: String): List<Long>
 
-    /** Broadcast; returns the txid. Throws [BroadcastRefused] when the node turns it down; after any
-     *  other failure it may or may not have gone out. */
+    /** Broadcast; returns the txid. Throws [BroadcastRefused] when the node turns it down and
+     *  [BroadcastUnpaid] when the server wants its fee; after any other failure it may or may not have gone out. */
     suspend fun broadcast(chain: String, hex: String): String
 
     /** The median time past (unix seconds) of the chain's tip: the clock a timelock is compared with.
@@ -194,9 +200,12 @@ class EdgeChainWatch(
             if (!r.isSuccessful) {
                 // The edge's own errors are {"error": "…"}; a node's are plain text.
                 val reason = runCatching { JSONObject(body) }.map { it.opt("error") as? String }.getOrDefault(body).orEmpty()
-                // Too busy, or the server or its node is down: not the node's word on the transaction.
-                if (r.code == 429 || r.code >= 500) throw IOException(reason.ifBlank { "no answer from the $chain node (${r.code})" })
-                throw BroadcastRefused(reason.ifBlank { "the $chain node rejected the transaction (${r.code})" })
+                throw when (r.code) {
+                    400 -> BroadcastRefused(reason.ifBlank { "the $chain node rejected the transaction (400)" })
+                    402 -> BroadcastUnpaid(reason.ifBlank { "the server did not take the $chain transaction (402)" })
+                    // Too busy, or the server or its node is down: not the node's word on the transaction.
+                    else -> BroadcastUnanswered(reason.ifBlank { "no answer from the $chain node (${r.code})" })
+                }
             }
             body
         }

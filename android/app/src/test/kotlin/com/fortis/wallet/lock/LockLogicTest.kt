@@ -1,6 +1,9 @@
 package com.fortis.wallet.lock
 
 import kotlinx.coroutines.runBlocking
+import com.fortis.wallet.data.BroadcastRefused
+import com.fortis.wallet.data.BroadcastUnanswered
+import com.fortis.wallet.data.BroadcastUnpaid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -253,6 +256,19 @@ class LockLogicTest {
         assertEquals(LockErrorKind.GENERIC, lockErrorKind("""{"x":1}"""))
         assertEquals(LockErrorKind.GENERIC, lockErrorKind(null))
         assertEquals(LockErrorKind.GENERIC, lockErrorKind(""))
+    }
+
+    // The broadcast already took the message out of the server's JSON: its type says it is the server's.
+    @Test
+    fun aFailedBroadcastBecomesPlainWords() {
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind(BroadcastRefused("node rejected the transaction: dust")))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind(BroadcastUnanswered("rate limit exceeded")))
+        assertEquals(LockErrorKind.GENERIC, lockErrorKind(BroadcastUnpaid("no")))
+        val fee = "transaction must pay the service fee: at least 400 sat to bc1qv747"
+        for (e in listOf(BroadcastUnpaid(fee), BroadcastRefused(fee), BroadcastUnanswered(fee))) {
+            assertEquals(LockErrorKind.SERVICE_FEE, lockErrorKind(e))
+        }
+        assertEquals("not a broadcast", LockErrorKind.AS_IS, lockErrorKind(IllegalStateException("no fee estimate")))
     }
 
     @Test

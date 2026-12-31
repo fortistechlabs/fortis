@@ -117,12 +117,12 @@ class ClaimCheckTest {
 
     @Test fun onlyOutputsToThisWalletAreClaimed() {
         val outputs = listOf(TxPays("0014ff", 90_000u), TxPays("001407", 5_000u))
-        assertEquals(ClaimPays(5_000, listOf("bc1q7")), claimPays(outputs, 0..20, address))
+        assertEquals(ClaimPays(5_000, listOf("bc1q7"), lastIndex = 7), claimPays(outputs, 0..20, address))
     }
 
     @Test fun severalOutputsToThisWalletAddUp() {
-        val outputs = listOf(TxPays("001407", 5_000u), TxPays("001408", 1_000u), TxPays("001407", 500u))
-        assertEquals(ClaimPays(6_500, listOf("bc1q7", "bc1q8")), claimPays(outputs, 0..20, address))
+        val outputs = listOf(TxPays("001408", 5_000u), TxPays("001407", 1_000u), TxPays("001408", 500u))
+        assertEquals(ClaimPays(6_500, listOf("bc1q8", "bc1q7"), lastIndex = 8), claimPays(outputs, 0..20, address))
     }
 
     @Test fun nothingPaidToThisWalletIsNoClaim() {
@@ -187,5 +187,65 @@ class ClaimCheckTest {
     @Test fun aLostAnswerIsNotARefusal() {
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { throw java.io.IOException("timeout") }
         assertThrows(java.io.IOException::class.java) { send(watch) }
+    }
+
+    @Test fun anUnpaidServiceFeeIsNotARefusalButNotPossibleNow() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { throw BroadcastUnpaid("transaction must pay the service fee: at least 400 sat to bc1q") }
+        assertThrows(ClaimUnavailable::class.java) { send(watch) }
+    }
+
+    @Test fun anUnpaidServiceFeeOnATransactionThatIsThereIsAlreadyThere() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { it["xbt"] = "source"; throw BroadcastUnpaid("service fee") }
+        assertEquals(Claim.AlreadyThere, send(watch))
+    }
+
+    @Test fun anOwnServerForEitherChainRulesClaimsOut() {
+        val off = OwnServerPrefs("https://n/api", false)
+        val on = OwnServerPrefs("https://n/api", true)
+        assertTrue(claimsAllowed(emptyMap()))
+        assertTrue("saved but switched off", claimsAllowed(mapOf("btc" to off, "xbt" to off)))
+        assertFalse(claimsAllowed(mapOf("btc" to on, "xbt" to off)))
+        assertFalse(claimsAllowed(mapOf("btc" to off, "xbt" to on)))
+        assertFalse(claimsAllowed(mapOf("btc" to on, "xbt" to on)))
+    }
+
+    private fun wallet(id: String, chain: String, nextReceive: Int = 0, nextChange: Int = 0) =
+        WalletConfig(id, id, chain, "mainnet", nextReceive = nextReceive, nextChange = nextChange)
+
+    @Test fun coinsOfEveryOnChainWalletAreOwn() = runBlocking {
+        val wallets = listOf(wallet("a", "btc", 600, 3), wallet("ln", LN_CHAIN), wallet("b", "xbt"))
+        val asked = ArrayList<Triple<String, IntRange, IntRange>>()
+        val own = ownScripts(wallets) { w, receive, change ->
+            asked += Triple(w.id, receive, change)
+            setOf("0014AA${w.id}")
+        }
+        assertEquals(listOf(Triple("a", 0..620, 0..499), Triple("b", 0..499, 0..499)), asked)
+        assertEquals(setOf("0014aaa", "0014aab"), own)
+        // A payment from the second wallet, received by the first.
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))
+        val fromAnother = ownScripts(wallets) { w, _, _ -> if (w.id == "b") setOf("0014AAbb") else emptySet() }
+        assertEquals(Claim.Impossible, broadcastClaim("btc", "cc", watch, fromAnother) { TxSpends(coins, false, pays, false) })
+        assertTrue(watch.sent.isEmpty())
+    }
+
+    @Test fun aWalletWhoseAddressesCannotBeDerivedRulesClaimsOut() {
+        val wallets = listOf(wallet("a", "btc"), wallet("b", "xbt"))
+        assertThrows(ClaimUnavailable::class.java) {
+            runBlocking { ownScripts(wallets) { w, _, _ -> if (w.id == "b") null else setOf("0014aa") } }
+        }
+        assertThrows(ClaimUnavailable::class.java) {
+            runBlocking { ownScripts(wallets) { _, _, _ -> error("closed") } }
+        }
+    }
+
+    @Test fun theWalletPaidLooksPastTheClaimedAddress() {
+        val paid = ClaimPays(5_000, listOf("bc1q40"), lastIndex = 40)
+        assertEquals(41, wallet("b", "xbt").coveringClaim(paid).nextReceive)
+        assertEquals("never lowered", 90, wallet("b", "xbt", 90).coveringClaim(paid).nextReceive)
+    }
+
+    @Test fun aPaymentFarPastAFreshCounterIsStillFound() {
+        val paid = claimPays(listOf(TxPays("0014015e", 5_000u)), ownIndices(0)) { "0014%04x".format(it) to "bc1q$it" }
+        assertEquals(350, paid?.lastIndex)
     }
 }

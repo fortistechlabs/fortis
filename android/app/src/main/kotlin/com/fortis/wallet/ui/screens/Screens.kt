@@ -1604,7 +1604,7 @@ internal fun HistoryList(
     val lnSendLabel = stringResource(R.string.history_ln_send)
     val lnReceiveLabel = stringResource(R.string.history_ln_receive)
     // The newest confirmed receipts, checked for whether the same transaction can be sent on the other chain.
-    val claimable = rows.filter { claimOffered(it, chain, network) }.take(CLAIM_CHECKS).map { it.id }
+    val claimable = (if (vm.claimsAllowed) rows else emptyList()).filter { claimOffered(it, chain, network) }.take(CLAIM_CHECKS).map { it.id }
     LaunchedEffect(vm.selectedId, claimable) { claimable.forEach { vm.checkClaimFor(it) } }
     val otherUnit = if (chain == "btc") "XBT" else "BTC"
     var claimAsked by androidx.compose.runtime.saveable.rememberSaveable(vm.selectedId) { mutableStateOf<String?>(null) }

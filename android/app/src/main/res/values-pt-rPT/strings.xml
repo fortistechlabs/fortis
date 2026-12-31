@@ -230,13 +230,14 @@
     <string name="bitbox_xbt_shared">Não enviado. Estas moedas também existem em BTC, ou poderiam ser copiadas para lá, pelo que o pagamento poderia ser repetido com os seus BTC. Primeiro mova-as da sua carteira BTC com proteção contra repetição, aguarde a confirmação e volte a enviar.</string>
     <string name="bitbox_xbt_cant_check">Não enviado. Não foi possível verificar as moedas em BTC. Tente novamente quando tiver ligação.</string>
     <string name="claim_on">Reclamar em %1$s</string>
-    <string name="claim_body">O mesmo pagamento também pode ser enviado em %1$s, onde lhe paga outra vez no mesmo endereço. Nada sai desta carteira e não há taxa.</string>
+    <string name="claim_body">Isto reenvia o pagamento original do remetente em %1$s, onde lhe paga outra vez no mesmo endereço. Não pode ser anulado. Nada sai desta carteira e não há taxa.</string>
     <string name="claim_adds_wallet">Não tem uma carteira %1$s com estas chaves. Será adicionada uma.</string>
     <string name="claim_done">Reclamado. O pagamento está agora pendente em %1$s.</string>
     <string name="claim_already">Este pagamento já está em %1$s.</string>
     <string name="claim_gone">Não reclamado. Este pagamento já não pode ser enviado em %1$s.</string>
     <string name="claim_refused">Não reclamado. %1$s recusou o pagamento: %2$s</string>
     <string name="claim_no_answer">Sem resposta de %1$s; o pagamento pode não ter sido reclamado. Tente novamente quando tiver ligação.</string>
+    <string name="claim_not_now">Não reclamado. Este pagamento não pode ser reclamado em %1$s neste momento. Tente novamente mais tarde.</string>
     <string name="watch_title">Observar um endereço</string>
     <string name="watch_body">Cole uma chave pública estendida (xpub) de nível de conta. Só permite ver os endereços, o saldo e o histórico desta carteira — nunca gastar a partir dela.</string>
     <string name="action_watch">Observar</string>

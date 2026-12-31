@@ -230,13 +230,14 @@
     <string name="bitbox_xbt_shared">Non envoyé. Ces pièces existent aussi sur BTC, ou pourraient y être copiées : ce paiement pourrait être répété avec vos BTC. Déplacez-les d’abord depuis votre portefeuille BTC avec la protection contre la réexécution, attendez la confirmation, puis renvoyez.</string>
     <string name="bitbox_xbt_cant_check">Non envoyé. Impossible de vérifier les pièces sur BTC. Réessayez une fois connecté.</string>
     <string name="claim_on">Réclamer sur %1$s</string>
-    <string name="claim_body">Le même paiement peut aussi être envoyé sur %1$s, où il vous paie une seconde fois à la même adresse. Rien ne quitte ce portefeuille et il n’y a pas de frais.</string>
+    <string name="claim_body">Cela renvoie le paiement d’origine de l’expéditeur sur %1$s, où il vous paie une seconde fois à la même adresse. Cette action est irréversible. Rien ne quitte ce portefeuille et il n’y a pas de frais.</string>
     <string name="claim_adds_wallet">Vous n’avez pas de portefeuille %1$s avec ces clés. Il sera ajouté.</string>
     <string name="claim_done">Réclamé. Le paiement est maintenant en attente sur %1$s.</string>
     <string name="claim_already">Ce paiement est déjà sur %1$s.</string>
     <string name="claim_gone">Non réclamé. Ce paiement ne peut plus être envoyé sur %1$s.</string>
     <string name="claim_refused">Non réclamé. %1$s a refusé le paiement : %2$s</string>
     <string name="claim_no_answer">Pas de réponse de %1$s : le paiement n’a peut-être pas été réclamé. Réessayez une fois connecté.</string>
+    <string name="claim_not_now">Non réclamé. Ce paiement ne peut pas être réclamé sur %1$s pour le moment. Réessayez plus tard.</string>
     <string name="watch_title">Surveiller une adresse</string>
     <string name="watch_body">Collez une clé publique étendue (xpub) de niveau compte. Elle permet seulement de voir les adresses, le solde et l’historique de ce portefeuille — jamais d’en dépenser les fonds.</string>
     <string name="action_watch">Surveiller</string>

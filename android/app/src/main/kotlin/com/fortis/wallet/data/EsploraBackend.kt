@@ -13,7 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.wallet_ffi.WalletUtxo
-import uniffi.wallet_ffi.WalletView
+import uniffi.wallet_ffi.WalletViewInterface
 
 private const val GAP = 20
 
@@ -114,7 +114,7 @@ suspend fun edgeRegister(http: OkHttpClient, base: String): String {
 class EsploraBackend(
     private val http: OkHttpClient,
     baseUrl: String,
-    private val view: WalletView,
+    private val view: WalletViewInterface,
     private val counters: () -> Pair<Int, Int>,
     private var token: String? = null,
     /** `{edge}/pricing` — when set and the edge advertises a service fee, it's
@@ -362,8 +362,8 @@ class EsploraBackend(
      *  response — summarized, not raw (see [TxSummary]) — so [history] never
      *  re-fetches what this walk already has.
      *
-     *  For each branch, walks forward from index 0 in [GAP]-sized batches,
-     *  extending the window whenever the batch just checked had *any* address
+     *  For each branch, walks forward from index 0 to [GAP] past the branch's
+     *  counter, extending the window whenever the batch just checked had *any* address
      *  with transaction history — the standard BIP-44 gap-limit walk —
      *  instead of one fixed-size `[0, GAP)` pass. That fixed pass is wrong for
      *  a wallet with more than ~20 used receive or change addresses: had
@@ -414,9 +414,11 @@ class EsploraBackend(
 
         val out = ArrayList<Pair<WatchAddr, List<TxSummary>>>()
         var anySuccess = false
+        val (nextReceive, nextChange) = counters()
         for (branch in 0..1) {
             var next = 0
-            var end = GAP
+            // At least to the counter: it can be raised past the used addresses (a split, a claim).
+            var end = (if (branch == 0) nextReceive else nextChange) + GAP
             while (next < end && next < WATCH_SET_HARD_CAP) {
                 val batchEnd = minOf(end, next + CHUNK, WATCH_SET_HARD_CAP)
                 val batch = (next until batchEnd).map { i ->

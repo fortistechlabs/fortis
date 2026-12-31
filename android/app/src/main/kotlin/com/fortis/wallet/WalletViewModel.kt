@@ -1548,7 +1548,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             null -> if (e.message == "locked") str(R.string.timelock_err_locked) else (e.message ?: str(R.string.timelock_err_generic))
         }
         is com.fortis.wallet.lock.LockNotYet -> str(R.string.timelock_err_not_yet)
-        else -> when (com.fortis.wallet.lock.lockErrorKind(e.message)) {
+        else -> when (com.fortis.wallet.lock.lockErrorKind(e)) {
             com.fortis.wallet.lock.LockErrorKind.SERVICE_FEE -> str(R.string.timelock_err_service)
             com.fortis.wallet.lock.LockErrorKind.GENERIC -> str(R.string.timelock_err_generic)
             com.fortis.wallet.lock.LockErrorKind.AS_IS -> e.message ?: str(R.string.timelock_err_generic)
@@ -1858,6 +1858,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             sessions.values.forEach { it.close() }
             sessions.clear()
         }
+        sessionScripts.clear()
         draftMnemonic = null
         onboardChain = null
         synchronized(balanceLock) { overview = OverviewBalances(); coinPrices = emptyMap() }
@@ -2234,8 +2235,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Switch to a hardware wallet's twin on the other chain, adding it first (view-only, from the
-     *  same account key) if it is not there yet. */
-    fun openOtherChain(id: String) = wrap {
+     *  same account key) if it is not there yet. [claimed]: a payment just claimed there. */
+    fun openOtherChain(id: String, claimed: ClaimPays? = null) = wrap {
         val c = wallets.firstOrNull { it.id == id } ?: return@wrap
         val chain = c.otherChain ?: return@wrap
         val twin = twinWallet(wallets, c) ?: run {
@@ -2244,7 +2245,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                 id = UUID.randomUUID().toString(), name = freeWalletName(wallets, c.name, chain),
                 chain = chain, backendToken = null, nextReceive = 0, nextChange = 0,
                 lastKnownBalanceSat = null, // this chain's balance, not the new one's
-            )
+            ).let { if (claimed != null) it.coveringClaim(claimed) else it }
             store.save(added)
             wallets = wallets + added
             added
@@ -2269,14 +2270,28 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissClaimNotice() { claimNotice = null }
 
+    /** False while the user's own server is on for either chain (see [com.fortis.wallet.data.claimsAllowed]). */
+    val claimsAllowed: Boolean get() = claimsAllowed(ownServers)
+
     /** Checks under way: the open session each is for, and its txid. A wallet reopened after a lock
      *  has a new session, so its checks don't wait on the old one's. */
     private val claimChecks = HashSet<Pair<WalletSession, String>>()
 
-    /** The scripts of [c]'s own addresses, receive and change (see [ownIndices]). */
-    private suspend fun ownScripts(s: WalletSession, c: WalletConfig): Set<String> = withContext(Dispatchers.Default) {
-        listOf(c.nextReceive, c.nextChange).flatMapIndexedTo(HashSet()) { branch, next ->
-            ownIndices(next).map { s.view.addressAt(branch.toUInt(), it.toUInt()).scriptPubkeyHex.lowercase() }
+    /** Each open session's own scripts, with the receive and change indices they cover; cleared by [lock].
+     *  Deriving them for every wallet is slow, and several payments are checked at once. */
+    private val sessionScripts = java.util.concurrent.ConcurrentHashMap<WalletSession, Pair<List<IntRange>, Set<String>>>()
+    private val ownScriptsMutex = kotlinx.coroutines.sync.Mutex()
+
+    /** The scripts of every on-chain wallet in the app (see [com.fortis.wallet.data.ownScripts]). */
+    private suspend fun ownScripts(): Set<String> = ownScriptsMutex.withLock {
+        withContext(Dispatchers.Default) {
+            ownScripts(wallets) { w, receive, change ->
+                val s = ensureSession(w.id, quiet = true) ?: return@ownScripts null
+                val covered = listOf(receive, change)
+                sessionScripts[s]?.takeIf { it.first == covered }?.second ?: covered.flatMapIndexedTo(HashSet()) { branch, indices ->
+                    indices.map { s.view.addressAt(branch.toUInt(), it.toUInt()).scriptPubkeyHex }
+                }.also { sessionScripts[s] = covered to it }
+            }
         }
     }
 
@@ -2289,15 +2304,15 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     fun checkClaimFor(txid: String) {
         val c = config ?: return
         val s = session ?: return
-        if (txid in claims || !claimOffered(c, txid) || !claimChecks.add(s to txid)) return
+        if (!claimsAllowed || txid in claims || !claimOffered(c, txid) || !claimChecks.add(s to txid)) return
         viewModelScope.launch {
             try {
                 var claim = checkClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
-                // It nets positive but also spends this wallet's coins (a payjoin): not only a receipt.
-                if (claim is Claim.Ready && claim.spendsFrom(ownScripts(s, c))) claim = Claim.Impossible
+                // It also spends the user's coins (from another wallet, or a payjoin): not only a receipt.
+                if (claim is Claim.Ready && claim.spendsFrom(ownScripts())) claim = Claim.Impossible
                 val pays = (claim as? Claim.Ready)?.let {
                     withContext(Dispatchers.Default) {
-                        claimPays(it.outputs, 0..c.nextReceive + 20) { i ->
+                        claimPays(it.outputs, ownIndices(c.nextReceive)) { i ->
                             s.receiveAddress(i).let { a -> a.scriptPubkeyHex to a.address }
                         }
                     }
@@ -2346,7 +2361,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val c = config ?: return
         val s = session ?: return
         val to = c.otherChain ?: return
-        if (claiming || txid !in claimPays || !claimOffered(c, txid)) return
+        val pays = claimPays[txid] ?: return
+        if (claiming || !claimsAllowed || !claimOffered(c, txid)) return
         claiming = true
         claimNotice = null
         viewModelScope.launch {
@@ -2357,7 +2373,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             }
             try {
                 val other = runCatching { otherChainWallet(c) }
-                val result = broadcastClaim(c.chain, txid, fortis.chainWatch, ownScripts(s, c)) { uniffi.wallet_ffi.txSpends(it) }
+                val result = broadcastClaim(c.chain, txid, fortis.chainWatch, ownScripts()) { uniffi.wallet_ffi.txSpends(it) }
                 if (inView()) {
                     // Sent, already there, or no longer possible: either way there is nothing left to claim.
                     claimPays = claimPays - txid
@@ -2368,10 +2384,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 claimToast(str(if (result is Claim.Ready) R.string.claim_done else R.string.claim_already, to.uppercase()))
-                if (!inView() || other.isFailure) return@launch
                 val there = other.getOrNull()
+                if (there != null) updateConfig(there.id) { it.coveringClaim(pays) }
+                if (!inView() || other.isFailure) return@launch
                 if (there == null) {
-                    if (canAddWallet) openOtherChain(c.id)
+                    if (canAddWallet) openOtherChain(c.id, pays)
                 } else if (wallets.any { it.id == there.id }) {
                     selectWallet(there.id)
                 }
@@ -2380,8 +2397,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 reportError("claim", e)
                 tell(
-                    if (e is BroadcastRefused) str(R.string.claim_refused, to.uppercase(), e.message.orEmpty())
-                    else str(R.string.claim_no_answer, to.uppercase()),
+                    when (e) {
+                        is BroadcastRefused -> str(R.string.claim_refused, to.uppercase(), e.message.orEmpty())
+                        is ClaimUnavailable -> str(R.string.claim_not_now, to.uppercase())
+                        else -> str(R.string.claim_no_answer, to.uppercase())
+                    },
                 )
             } finally {
                 claiming = false
@@ -2547,10 +2567,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val c = config ?: return
         val view = session?.view ?: return
         val plan = planFor(c)
+        val counters = { (wallets.firstOrNull { it.id == c.id } ?: c).let { w -> w.nextReceive to w.nextChange } }
         if (backend == null) backend = when (val p = plan.primary) {
             BackendTarget.Edge -> edgeBackend(c.backendToken ?: "")
             is BackendTarget.Esplora -> EsploraBackend(
-                http, p.url, view, { config!!.nextReceive to config!!.nextChange },
+                http, p.url, view, counters,
                 chain = c.chain, txCache = txCache,
             )
         }
@@ -2558,7 +2579,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         val f = plan.fallback as? BackendTarget.Esplora
         if (fallback == null && f != null) {
             fallback = EsploraBackend(
-                http, f.url, view, { config!!.nextReceive to config!!.nextChange },
+                http, f.url, view, counters,
                 chain = c.chain, txCache = txCache,
             )
         }
