@@ -122,6 +122,14 @@
     <string name="bitbox_xbt_shows_btc">Taispeánann do BitBox an íocaíocht seo mar Bitcoin (BTC), ach seoltar ar XBT í.</string>
     <string name="bitbox_xbt_shared">Níor seoladh. Tá na boinn seo ar BTC freisin, nó d’fhéadfaí iad a chóipeáil ann, mar sin d’fhéadfaí an íocaíocht a athdhéanamh le do BTC. Bog ar dtús iad ó do sparán BTC le cosaint in aghaidh athimeartha, fan le deimhniú, ansin seol arís.</string>
     <string name="bitbox_xbt_cant_check">Níor seoladh. Níorbh fhéidir na boinn a sheiceáil in aghaidh BTC. Triail arís nuair a bheidh tú ar líne.</string>
+    <string name="claim_on">Éiligh ar %1$s</string>
+    <string name="claim_body">Is féidir an íocaíocht chéanna a sheoladh ar %1$s freisin, áit a n-íocann sí arís thú ag an seoladh céanna. Ní fhágann aon rud an sparán seo agus níl aon táille ann.</string>
+    <string name="claim_adds_wallet">Níl sparán %1$s agat leis na heochracha seo. Cuirfear ceann leis.</string>
+    <string name="claim_done">Éilithe. Tá an íocaíocht ar feitheamh ar %1$s anois.</string>
+    <string name="claim_already">Tá an íocaíocht seo ar %1$s cheana.</string>
+    <string name="claim_gone">Níor éilíodh. Ní féidir an íocaíocht seo a sheoladh ar %1$s a thuilleadh.</string>
+    <string name="claim_refused">Níor éilíodh. Dhiúltaigh %1$s don íocaíocht: %2$s</string>
+    <string name="claim_no_answer">Níl freagra ó %1$s, mar sin b’fhéidir nár éilíodh an íocaíocht. Triail arís nuair a bheidh tú ar líne.</string>
 
     <!-- watch-only -->
     <string name="watch_title">Déan faire ar sheoladh</string>

@@ -74,7 +74,9 @@ import com.fortis.wallet.R
 import com.fortis.wallet.WalletViewModel
 import com.fortis.wallet.canSignWithBitBox
 import com.fortis.wallet.sendNeedsAuth
+import com.fortis.wallet.data.Claim
 import com.fortis.wallet.data.FIAT_CODES
+import com.fortis.wallet.data.claimOffered
 import com.fortis.wallet.data.defaultFiat
 import com.fortis.wallet.data.fiatLabel
 import com.fortis.wallet.data.fiatSymbol
@@ -1601,6 +1603,12 @@ internal fun HistoryList(
     val internalLabel = stringResource(R.string.history_internal)
     val lnSendLabel = stringResource(R.string.history_ln_send)
     val lnReceiveLabel = stringResource(R.string.history_ln_receive)
+    // The newest confirmed receipts, checked for whether the same transaction can be sent on the other chain.
+    val claimable = rows.filter { claimOffered(it, chain, network) }.take(CLAIM_CHECKS).map { it.id }
+    LaunchedEffect(vm.selectedId, claimable) { claimable.forEach { vm.checkClaimFor(it) } }
+    val otherUnit = if (chain == "btc") "XBT" else "BTC"
+    var claimAsked by androidx.compose.runtime.saveable.rememberSaveable(vm.selectedId) { mutableStateOf<String?>(null) }
+    claimAsked?.let { txid -> ClaimDialog(vm, txid, otherUnit) { claimAsked = null } }
     GlassCard {
         rows.forEach { h ->
             val url = h.explorerTxid?.let { explorerTxUrl(chain.removeSuffix("-ln").let { c -> if (c == "ln-xbt") "xbt" else if (c == "ln") "btc" else c }, network, it) }
@@ -1730,6 +1738,11 @@ internal fun HistoryList(
             balanceAfter[h.id]?.let { bal -> LedgerLine(stringResource(R.string.history_row_balance_after), satText(bal)) }
             if (h.time > 0L) LedgerLine(stringResource(R.string.history_row_time), historyTimeText(h.time))
             if (h.hasRealId) LedgerLine(stringResource(if (h.lightning) R.string.history_row_payment_id else R.string.history_row_txid), h.id.take(10) + "\u2026")
+            if (h.id in claimable && vm.claims[h.id] is Claim.Ready && h.id in vm.claimPays) {
+                TextButton({ vm.dismissClaimNotice(); claimAsked = h.id }, enabled = !vm.claiming) {
+                    Text(stringResource(R.string.claim_on, otherUnit), color = Fx.signal)
+                }
+            }
             }
         }
         Text(
@@ -1737,6 +1750,64 @@ internal fun HistoryList(
             style = FxType.meta, color = Fx.textFaint, modifier = Modifier.padding(top = Fx.s2),
         )
     }
+}
+
+/** How many of the newest receipts are checked for a claim; older ones are not offered. */
+private const val CLAIM_CHECKS = 10
+
+/** Confirm sending the received payment [txid] on the other chain, then say why if it fails. */
+@Composable
+private fun ClaimDialog(vm: WalletViewModel, txid: String, otherUnit: String, onClose: () -> Unit) {
+    val notice = vm.claimNotice
+    val pays = vm.claimPays[txid]
+    if (notice != null) {
+        val close = { vm.dismissClaimNotice(); onClose() }
+        AlertDialog(
+            onDismissRequest = close,
+            containerColor = Fx.panel,
+            title = { Text(stringResource(R.string.claim_on, otherUnit), color = Fx.text) },
+            text = { Text(notice, color = Fx.warn) },
+            confirmButton = { TextButton(close) { Text(stringResource(android.R.string.ok), color = Fx.signal) } },
+        )
+        return
+    }
+    if (pays == null) { // claimed, or the wallet was locked or switched
+        LaunchedEffect(Unit) { onClose() }
+        return
+    }
+    // Whether there is a wallet to receive it, looked up before Confirm works: one may be added.
+    var looked by remember { mutableStateOf(false) }
+    var hasWallet by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(txid) { hasWallet = vm.hasOtherChainWallet(); looked = true }
+    AlertDialog(
+        onDismissRequest = { if (!vm.claiming) onClose() },
+        containerColor = Fx.panel,
+        title = { Text(stringResource(R.string.claim_on, otherUnit), color = Fx.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Fx.s2)) {
+                Text("+" + fmt(pays.amountSat) + " " + otherUnit, style = FxType.amount, color = Fx.signal)
+                Text(stringResource(R.string.confirm_to), style = FxType.meta, color = Fx.textDim)
+                pays.addresses.forEach { Text(it, style = FxType.meta, color = Fx.text) }
+                Text(stringResource(R.string.claim_body, otherUnit), color = Fx.textDim)
+                if (hasWallet == false) Text(
+                    if (vm.canAddWallet) stringResource(R.string.claim_adds_wallet, otherUnit)
+                    else stringResource(R.string.error_wallet_max, MAX_WALLETS),
+                    color = Fx.warn,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton({ vm.claim(txid) }, enabled = looked && !vm.claiming) {
+                Text(
+                    stringResource(R.string.action_confirm),
+                    color = if (looked && !vm.claiming) Fx.signal else Fx.textFaint,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClose, enabled = !vm.claiming) { Text(stringResource(R.string.action_cancel), color = Fx.text) }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

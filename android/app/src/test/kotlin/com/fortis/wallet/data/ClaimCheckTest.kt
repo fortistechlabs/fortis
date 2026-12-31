@@ -1,8 +1,12 @@
 package com.fortis.wallet.data
 
+import com.fortis.wallet.ui.screens.HistoryRow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.wallet_ffi.SpentCoin
 import uniffi.wallet_ffi.TxPays
@@ -14,10 +18,14 @@ class ClaimCheckTest {
 
     /** A chain per name: `hex` holds the transactions it has, `unspent` its unspent outputs. */
     private class FakeChain(
-        private val hex: Map<String, String>,
+        hex: Map<String, String>,
         private val unspent: Set<Pair<String, SpentCoin>>,
         private val txoutFails: Boolean = false,
+        /** What broadcasting does, given the transactions the chains have. */
+        private val onBroadcast: (MutableMap<String, String>) -> String = { error("unused") },
     ) : ChainWatch {
+        private val hex = hex.toMutableMap()
+        val sent = mutableListOf<Pair<String, String>>()
         override suspend fun txHex(chain: String, txid: String) = hex[chain]
         override suspend fun txout(chain: String, txid: String, vout: Int): TxOutInfo? {
             check(!txoutFails) { "500" }
@@ -27,7 +35,10 @@ class ClaimCheckTest {
         override suspend fun spendConfirmed(chain: String, txid: String, vout: Int): Boolean = error("unused")
         override suspend fun findFunding(chain: String, address: String, amountSat: Long): Pair<String, Int>? = error("unused")
         override suspend fun feerates(chain: String): List<Long> = error("unused")
-        override suspend fun broadcast(chain: String, hex: String): String = error("unused")
+        override suspend fun broadcast(chain: String, hex: String): String {
+            sent += chain to hex
+            return onBroadcast(this.hex)
+        }
     }
 
     private fun unspentOn(chain: String) = coins.map { chain to it }.toSet()
@@ -80,5 +91,84 @@ class ClaimCheckTest {
     @Test fun aFailedLookupThrows() {
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"), txoutFails = true)
         assertThrows(IllegalStateException::class.java) { check(watch) }
+    }
+
+    private val received = HistoryRow(
+        id = "cc", lightning = false, send = false, amountSat = 5_000, feeSat = 0,
+        description = "", time = 1, confirmations = 1,
+    )
+
+    @Test fun claimIsOfferedOnlyForConfirmedOnChainReceives() {
+        assertTrue(claimOffered(received, "btc", "mainnet"))
+        assertTrue(claimOffered(received, "xbt", "mainnet"))
+        assertFalse("send", claimOffered(received.copy(send = true, amountSat = -5_000), "btc", "mainnet"))
+        assertFalse("internal", claimOffered(received.copy(internal = true), "btc", "mainnet"))
+        assertFalse("lightning", claimOffered(received.copy(lightning = true), "btc", "mainnet"))
+        assertFalse("pending", claimOffered(received.copy(pending = true), "btc", "mainnet"))
+        assertFalse("failed", claimOffered(received.copy(failed = true), "btc", "mainnet"))
+        assertFalse("unconfirmed", claimOffered(received.copy(confirmations = 0), "btc", "mainnet"))
+        assertFalse("nothing received", claimOffered(received.copy(amountSat = 0), "btc", "mainnet"))
+        assertFalse("lightning chain", claimOffered(received, "btc-ln", "mainnet"))
+        assertFalse("testnet", claimOffered(received, "btc", "testnet"))
+    }
+
+    private val address: (Int) -> Pair<String, String> = { "0014%02x".format(it) to "bc1q$it" }
+
+    @Test fun onlyOutputsToThisWalletAreClaimed() {
+        val outputs = listOf(TxPays("0014ff", 90_000u), TxPays("001407", 5_000u))
+        assertEquals(ClaimPays(5_000, listOf("bc1q7")), claimPays(outputs, 0..20, address))
+    }
+
+    @Test fun severalOutputsToThisWalletAddUp() {
+        val outputs = listOf(TxPays("001407", 5_000u), TxPays("001408", 1_000u), TxPays("001407", 500u))
+        assertEquals(ClaimPays(6_500, listOf("bc1q7", "bc1q8")), claimPays(outputs, 0..20, address))
+    }
+
+    @Test fun nothingPaidToThisWalletIsNoClaim() {
+        assertNull(claimPays(listOf(TxPays("001415", 5_000u)), 0..20, address)) // index 21
+    }
+
+    private fun send(watch: ChainWatch) = runBlocking {
+        broadcastClaim("btc", "cc", watch) { TxSpends(coins, false, pays, false) }
+    }
+
+    @Test fun aClaimIsBroadcastOnTheOtherChain() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { "cc" }
+        assertEquals(Claim.Ready("source", pays), send(watch))
+        assertEquals(listOf("xbt" to "source"), watch.sent)
+    }
+
+    @Test fun nothingIsBroadcastWhenItIsAlreadyThere() {
+        val watch = FakeChain(mapOf("btc" to "source", "xbt" to "source"), unspentOn("xbt"))
+        assertEquals(Claim.AlreadyThere, send(watch))
+        assertTrue(watch.sent.isEmpty())
+    }
+
+    @Test fun nothingIsBroadcastWhenACoinHasGone() {
+        val watch = FakeChain(mapOf("btc" to "source"), setOf("xbt" to coins[0]))
+        assertEquals(Claim.Impossible, send(watch))
+        assertTrue(watch.sent.isEmpty())
+    }
+
+    @Test fun nothingIsBroadcastWhenALookupFails() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"), txoutFails = true)
+        assertThrows(IllegalStateException::class.java) { send(watch) }
+        assertTrue(watch.sent.isEmpty())
+    }
+
+    @Test fun aRefusalCarriesTheNodesReason() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { error("bad-txns-inputs-missingorspent") }
+        val e = assertThrows(ClaimRefused::class.java) { send(watch) }
+        assertEquals("bad-txns-inputs-missingorspent", e.message)
+    }
+
+    @Test fun aRefusalBecauseSomeoneElseJustSentItIsAlreadyThere() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { it["xbt"] = "source"; error("txn-already-in-mempool") }
+        assertEquals(Claim.AlreadyThere, send(watch))
+    }
+
+    @Test fun aLostAnswerIsNotARefusal() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { throw java.io.IOException("timeout") }
+        assertThrows(java.io.IOException::class.java) { send(watch) }
     }
 }

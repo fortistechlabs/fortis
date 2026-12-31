@@ -229,6 +229,14 @@
     <string name="bitbox_xbt_shows_btc">Tu BitBox muestra este pago como Bitcoin (BTC), pero se envía en XBT.</string>
     <string name="bitbox_xbt_shared">No enviado. Estas monedas también existen en BTC, o podrían copiarse allí, así que este pago podría repetirse con tus BTC. Muévelas antes desde tu monedero BTC con protección contra repetición, espera la confirmación y vuelve a enviar.</string>
     <string name="bitbox_xbt_cant_check">No enviado. No se han podido comprobar las monedas en BTC. Inténtalo de nuevo cuando tengas conexión.</string>
+    <string name="claim_on">Reclamar en %1$s</string>
+    <string name="claim_body">El mismo pago también se puede enviar en %1$s, donde te paga otra vez en la misma dirección. Nada sale de este monedero y no hay comisión.</string>
+    <string name="claim_adds_wallet">No tienes un monedero %1$s con estas claves. Se añadirá uno.</string>
+    <string name="claim_done">Reclamado. El pago está ahora pendiente en %1$s.</string>
+    <string name="claim_already">Este pago ya está en %1$s.</string>
+    <string name="claim_gone">No reclamado. Este pago ya no se puede enviar en %1$s.</string>
+    <string name="claim_refused">No reclamado. %1$s ha rechazado el pago: %2$s</string>
+    <string name="claim_no_answer">Sin respuesta de %1$s; puede que el pago no se haya reclamado. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="watch_title">Vigilar una dirección</string>
     <string name="watch_body">Pega una clave pública extendida (xpub) de nivel de cuenta. Solo permite ver las direcciones, el saldo y el historial de este monedero; nunca permite gastar de él.</string>
     <string name="action_watch">Vigilar</string>

@@ -121,6 +121,14 @@
     <string name="bitbox_xbt_shows_btc">Your BitBox shows this payment as Bitcoin (BTC), but it is sent on XBT.</string>
     <string name="bitbox_xbt_shared">Not sent. These coins also exist on BTC, or could be copied there, so this payment could be repeated with your BTC. First move them from your BTC wallet with replay protection on, wait for it to confirm, then send again.</string>
     <string name="bitbox_xbt_cant_check">Not sent. The coins could not be checked against BTC. Try again when you are online.</string>
+    <string name="claim_on">Claim on %1$s</string>
+    <string name="claim_body">The same payment can also be sent on %1$s, where it pays you again at the same address. Nothing leaves this wallet and there is no fee.</string>
+    <string name="claim_adds_wallet">You have no %1$s wallet with these keys. One will be added.</string>
+    <string name="claim_done">Claimed. The payment is now pending on %1$s.</string>
+    <string name="claim_already">This payment is already on %1$s.</string>
+    <string name="claim_gone">Not claimed. This payment can no longer be sent on %1$s.</string>
+    <string name="claim_refused">Not claimed. %1$s refused the payment: %2$s</string>
+    <string name="claim_no_answer">No answer from %1$s, so the claim may not have gone through. Try again when you are online.</string>
 
     <!-- watch-only -->
     <string name="watch_title">Watch an address</string>

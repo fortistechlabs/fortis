@@ -229,6 +229,14 @@
     <string name="bitbox_xbt_shows_btc">Deine BitBox zeigt diese Zahlung als Bitcoin (BTC) an, gesendet wird sie aber auf XBT.</string>
     <string name="bitbox_xbt_shared">Nicht gesendet. Diese Coins gibt es auch auf BTC, oder sie könnten dorthin kopiert werden; die Zahlung ließe sich mit deinen BTC wiederholen. Verschiebe sie zuerst aus deiner BTC-Wallet mit Replay-Schutz, warte auf die Bestätigung und sende dann erneut.</string>
     <string name="bitbox_xbt_cant_check">Nicht gesendet. Die Coins konnten nicht mit BTC abgeglichen werden. Versuche es erneut, wenn du online bist.</string>
+    <string name="claim_on">Auf %1$s einfordern</string>
+    <string name="claim_body">Dieselbe Zahlung kann auch auf %1$s gesendet werden und zahlt dir dort noch einmal an dieselbe Adresse. Nichts verlässt diese Wallet und es fällt keine Gebühr an.</string>
+    <string name="claim_adds_wallet">Du hast keine %1$s-Wallet mit diesen Schlüsseln. Es wird eine hinzugefügt.</string>
+    <string name="claim_done">Eingefordert. Die Zahlung ist jetzt auf %1$s ausstehend.</string>
+    <string name="claim_already">Diese Zahlung ist bereits auf %1$s.</string>
+    <string name="claim_gone">Nicht eingefordert. Diese Zahlung kann auf %1$s nicht mehr gesendet werden.</string>
+    <string name="claim_refused">Nicht eingefordert. %1$s hat die Zahlung abgelehnt: %2$s</string>
+    <string name="claim_no_answer">Keine Antwort von %1$s, die Zahlung wurde möglicherweise nicht eingefordert. Versuche es erneut, wenn du online bist.</string>
     <string name="watch_title">Adresse beobachten</string>
     <string name="watch_body">Füge einen erweiterten öffentlichen Schlüssel (xpub) auf Kontoebene ein. Damit sind nur die Adressen, das Guthaben und der Verlauf dieser Wallet sichtbar – ausgeben lässt sich damit nie etwas.</string>
     <string name="action_watch">Beobachten</string>

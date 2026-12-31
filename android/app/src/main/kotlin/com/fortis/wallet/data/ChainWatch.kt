@@ -96,7 +96,8 @@ class EdgeChainWatch(
         "btc" -> {
             val tx = get("/btc/tx/$txid")?.let(::JSONObject)
             val out = tx?.optJSONArray("vout")?.optJSONObject(vout)
-            if (tx == null || out == null || btcOutspend(txid, vout)?.optBoolean("spent") != false) {
+            // Only a plain "spent": false is unspent; a reply without it says nothing.
+            if (tx == null || out == null || btcOutspend(txid, vout)?.opt("spent") != false) {
                 null
             } else {
                 val status = tx.optJSONObject("status")

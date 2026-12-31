@@ -1670,6 +1670,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         status = null; history = emptyList(); feerates = emptyMap()
         pending = null; pendingLn = null; lastSentTxid = null
         serverHistory = emptyList(); refreshAgain = false
+        claims = emptyMap(); claimPays = emptyMap(); claimNotice = null
         // Seed with the last successful refresh's balance rather than a blank
         // 0, so opening a wallet shows *something* immediately instead of
         // always starting from scratch — refresh() overwrites this with a
@@ -2242,12 +2243,145 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             val added = c.copy(
                 id = UUID.randomUUID().toString(), name = freeWalletName(wallets, c.name, chain),
                 chain = chain, backendToken = null, nextReceive = 0, nextChange = 0,
+                lastKnownBalanceSat = null, // this chain's balance, not the new one's
             )
             store.save(added)
             wallets = wallets + added
             added
         }
         selectWallet(twin.id)
+    }
+
+    // --- claim a received payment on the other chain (see data/ClaimCheck.kt) ---
+
+    /** Whether each checked payment of the wallet in view can be claimed, by txid. No entry: not
+     *  checked, or the check failed. */
+    var claims by mutableStateOf<Map<String, Claim>>(emptyMap()); private set
+
+    /** What claiming pays the wallet in view, by txid: only for a payment that can be claimed. */
+    var claimPays by mutableStateOf<Map<String, ClaimPays>>(emptyMap()); private set
+
+    /** A claim is being checked again and broadcast. */
+    var claiming by mutableStateOf(false); private set
+
+    /** Why the last claim did not go through, until dismissed. */
+    var claimNotice by mutableStateOf<String?>(null); private set
+
+    fun dismissClaimNotice() { claimNotice = null }
+
+    /** Checks under way, as "walletId:txid". */
+    private val claimChecks = HashSet<String>()
+
+    /** [txid] is a payment the wallet in view, [c], received and may claim. */
+    private fun claimOffered(c: WalletConfig, txid: String): Boolean =
+        com.fortis.wallet.ui.screens.mergeHistory(history.filter { it.txid == txid }, emptyList())
+            .let { rows -> rows.isNotEmpty() && rows.all { claimOffered(it, c.chain, c.network) } }
+
+    /** Find out whether [txid] can be claimed on the other chain. A failed check leaves no answer. */
+    fun checkClaimFor(txid: String) {
+        val c = config ?: return
+        val s = session ?: return
+        if (txid in claims || !claimOffered(c, txid) || !claimChecks.add("${c.id}:$txid")) return
+        viewModelScope.launch {
+            try {
+                val claim = checkClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
+                val pays = (claim as? Claim.Ready)?.let {
+                    withContext(Dispatchers.Default) {
+                        claimPays(it.outputs, 0..c.nextReceive + 20) { i ->
+                            s.receiveAddress(i).let { a -> a.scriptPubkeyHex to a.address }
+                        }
+                    }
+                }
+                // Another wallet may be in view by now, or this one locked: the answer is not for them.
+                if (selectedId != c.id || session !== s) return@launch
+                claims = claims + (txid to claim)
+                if (pays != null) claimPays = claimPays + (txid to pays)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                runCatching { android.util.Log.w("FortisError", "claim check: ${describeError(e)}") }
+            } finally {
+                claimChecks.remove("${c.id}:$txid")
+            }
+        }
+    }
+
+    /** The wallet on the other chain holding the same keys as [c], or null when there is none.
+     *  Throws when a wallet that might be it can't be opened. */
+    private suspend fun otherChainWallet(c: WalletConfig): WalletConfig? {
+        twinWallet(wallets, c)?.let { return it }
+        val mine = session?.takeIf { selectedId == c.id } ?: error("the wallet is closed")
+        val candidates = wallets.filter { it.chain == c.otherChain && it.network == c.network && !it.watchOnly && !it.hardware }
+        return withContext(Dispatchers.Default) {
+            val first = mine.view.addressAt(0u, 0u).scriptPubkeyHex
+            candidates.firstOrNull { w ->
+                val other = ensureSession(w.id, quiet = true) ?: error("a ${w.chain} wallet can't be opened")
+                other.view.addressAt(0u, 0u).scriptPubkeyHex == first
+            }
+        }
+    }
+
+    /** Whether the wallet in view has its wallet on the other chain; null when that can't be told. */
+    suspend fun hasOtherChainWallet(): Boolean? = try {
+        config?.let { otherChainWallet(it) != null }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Broadcast [txid], a payment [checkClaimFor] found claimable, on the other chain, then open
+     *  the wallet there, adding it when there is none. */
+    fun claim(txid: String) {
+        val c = config ?: return
+        val s = session ?: return
+        val to = c.otherChain ?: return
+        if (claiming || txid !in claimPays || !claimOffered(c, txid)) return
+        claiming = true
+        claimNotice = null
+        viewModelScope.launch {
+            // Still the wallet the claim was made from, and not locked since.
+            fun inView() = selectedId == c.id && session === s
+            fun tell(message: String) {
+                if (inView()) claimNotice = message else claimToast(message)
+            }
+            try {
+                val other = runCatching { otherChainWallet(c) }
+                val result = broadcastClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
+                if (inView()) {
+                    // Sent, already there, or no longer possible: either way there is nothing left to claim.
+                    claimPays = claimPays - txid
+                    claims = claims + (txid to if (result is Claim.Ready) Claim.AlreadyThere else result)
+                }
+                if (result is Claim.Impossible) {
+                    tell(str(R.string.claim_gone, to.uppercase()))
+                    return@launch
+                }
+                claimToast(str(if (result is Claim.Ready) R.string.claim_done else R.string.claim_already, to.uppercase()))
+                if (!inView() || other.isFailure) return@launch
+                val there = other.getOrNull()
+                if (there == null) {
+                    if (canAddWallet) openOtherChain(c.id)
+                } else if (wallets.any { it.id == there.id }) {
+                    selectWallet(there.id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportError("claim", e)
+                tell(
+                    if (e is ClaimRefused) str(R.string.claim_refused, to.uppercase(), e.message.orEmpty())
+                    else str(R.string.claim_no_answer, to.uppercase()),
+                )
+            } finally {
+                claiming = false
+            }
+        }
+    }
+
+    /** A claim's outcome, shown over whatever is on screen by then. */
+    private fun claimToast(message: String) {
+        runCatching { android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     /** Remove a wallet from the app. The seed is not destroyed — its recovery
