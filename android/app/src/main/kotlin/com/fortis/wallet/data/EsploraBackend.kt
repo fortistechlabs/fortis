@@ -29,7 +29,7 @@ private const val CHUNK = 8
 /** How deep [EsploraBackend.guessWatchAddresses]'s prewarm guess goes per
  *  branch. 500×2 branches = 1000, matching the edge's own `/btc/prewarm`
  *  address cap exactly — no point guessing wider than the edge will accept. */
-private const val PREWARM_DEPTH = 500
+internal const val PREWARM_DEPTH = 500
 
 /** Absolute backstop on how far a single gap-limit walk will go per branch —
  *  not a limit any real wallet should hit (the walk already stops itself after

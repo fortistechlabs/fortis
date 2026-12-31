@@ -7,8 +7,13 @@ import uniffi.wallet_ffi.TxSpends
 
 /** Whether a received payment's transaction can be broadcast on the other chain. */
 sealed interface Claim {
-    /** It can: [rawHex] is what to broadcast and [outputs] what it pays. */
-    data class Ready(val rawHex: String, val outputs: List<TxPays>) : Claim
+    /** It can: [rawHex] is what to broadcast, [outputs] what it pays and [spentScripts] the scripts
+     *  (hex) of the coins it spends. */
+    data class Ready(val rawHex: String, val outputs: List<TxPays>, val spentScripts: List<String>) : Claim {
+        /** Whether it spends a coin of the wallet whose scripts (lower-case hex) are [own]: sending it on
+         *  the other chain would spend that wallet's coins there too, so it is not a plain receipt. */
+        fun spendsFrom(own: Set<String>): Boolean = spentScripts.any { it.lowercase() in own }
+    }
 
     /** The other chain already has it. */
     object AlreadyThere : Claim
@@ -31,8 +36,8 @@ suspend fun checkClaim(from: String, txid: String, watch: ChainWatch, spends: (S
     val tx = spends(hex)
     // BTC can't verify a unified signature; XBT refuses a long OP_RETURN.
     if (if (to == "btc") tx.unified else tx.oversizeOpReturn) return Claim.Impossible
-    if (tx.inputs.any { watch.txout(to, it.txid, it.vout.toInt()) == null }) return Claim.Impossible
-    return Claim.Ready(hex, tx.outputs)
+    val spent = tx.inputs.map { watch.txout(to, it.txid, it.vout.toInt()) ?: return Claim.Impossible }
+    return Claim.Ready(hex, tx.outputs, spent.map { it.scriptPubkeyHex })
 }
 
 /** Whether [row], in a wallet on [chain], is a payment worth checking: received on-chain and confirmed. */
@@ -40,6 +45,11 @@ fun claimOffered(row: HistoryRow, chain: String, network: String): Boolean =
     (chain == "btc" || chain == "xbt") && network == "mainnet" &&
         !row.lightning && !row.send && !row.internal && row.amountSat > 0 &&
         !row.pending && !row.failed && row.confirmations >= 1
+
+/** The addresses of a branch to look for the wallet's own coins on, given its counter [next]: at least
+ *  as many as a scan covers. The counter alone falls short: the change one only moves with sends made
+ *  in this app, so a restored or hardware wallet's can be 0 with coins far past it. */
+fun ownIndices(next: Int): IntRange = 0..maxOf(next + 20, PREWARM_DEPTH - 1)
 
 /** What a claim pays this wallet, and to which of its addresses. */
 data class ClaimPays(val amountSat: Long, val addresses: List<String>)
@@ -53,18 +63,19 @@ fun claimPays(outputs: List<TxPays>, indices: IntRange, at: (Int) -> Pair<String
     return ClaimPays(mine.sumOf { it.valueSat.toLong() }, mine.map { own.getValue(it.scriptPubkeyHex) }.distinct())
 }
 
-/** The other chain's node refused a claim; [message] is its reason. */
-class ClaimRefused(message: String) : Exception(message)
-
 /**
- * Check `txid` again and, only if it is still [Claim.Ready], broadcast it on the other chain.
+ * Check `txid` again and, only if it is still [Claim.Ready] and spends none of the claiming wallet's
+ * coins ([own], see [Claim.Ready.spendsFrom]), broadcast it on the other chain.
  * [Claim.Ready] means it was sent, [Claim.AlreadyThere] that the other chain has it anyway, and
- * [Claim.Impossible] that nothing was sent. Throws [ClaimRefused] when the
- * node turns it down, and as [checkClaim] does when a lookup fails.
+ * [Claim.Impossible] that nothing was sent. Throws [BroadcastRefused] when the node turns it down,
+ * and anything else when a lookup failed or no answer came back.
  */
-suspend fun broadcastClaim(from: String, txid: String, watch: ChainWatch, spends: (String) -> TxSpends): Claim {
+suspend fun broadcastClaim(
+    from: String, txid: String, watch: ChainWatch, own: Set<String>, spends: (String) -> TxSpends,
+): Claim {
     val claim = checkClaim(from, txid, watch, spends)
     if (claim !is Claim.Ready) return claim
+    if (claim.spendsFrom(own)) return Claim.Impossible
     val to = if (from == "btc") "xbt" else "btc"
     try {
         watch.broadcast(to, claim.rawHex)
@@ -80,7 +91,7 @@ suspend fun broadcastClaim(from: String, txid: String, watch: ChainWatch, spends
             false
         }
         if (there) return Claim.AlreadyThere
-        throw if (e is IllegalStateException) ClaimRefused(e.message.orEmpty()) else e
+        throw e
     }
     return claim
 }

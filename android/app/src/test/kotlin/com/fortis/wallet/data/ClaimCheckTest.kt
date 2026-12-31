@@ -15,6 +15,7 @@ import uniffi.wallet_ffi.TxSpends
 class ClaimCheckTest {
     private val coins = listOf(SpentCoin("aa", 0u), SpentCoin("bb", 1u))
     private val pays = listOf(TxPays("0014ab", 5_000u))
+    private val ready = Claim.Ready("source", pays, listOf("0014AAaa", "0014AAbb"))
 
     /** A chain per name: `hex` holds the transactions it has, `unspent` its unspent outputs. */
     private class FakeChain(
@@ -29,7 +30,7 @@ class ClaimCheckTest {
         override suspend fun txHex(chain: String, txid: String) = hex[chain]
         override suspend fun txout(chain: String, txid: String, vout: Int): TxOutInfo? {
             check(!txoutFails) { "500" }
-            return if (chain to SpentCoin(txid, vout.toUInt()) in unspent) TxOutInfo(1, "00", 1) else null
+            return if (chain to SpentCoin(txid, vout.toUInt()) in unspent) TxOutInfo(1, "0014AA$txid", 1) else null
         }
         override suspend fun spendingTxHex(chain: String, txid: String, vout: Int): String? = error("unused")
         override suspend fun spendConfirmed(chain: String, txid: String, vout: Int): Boolean = error("unused")
@@ -56,7 +57,7 @@ class ClaimCheckTest {
     }
 
     @Test fun allInputsUnspentThereIsReady() {
-        assertEquals(Claim.Ready("source", pays), check(FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))))
+        assertEquals(ready, check(FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))))
     }
 
     @Test fun alreadyOnTheOtherChain() {
@@ -81,7 +82,7 @@ class ClaimCheckTest {
 
     @Test fun anOversizeOpReturnCanGoToBtc() {
         val watch = FakeChain(mapOf("xbt" to "source"), unspentOn("btc"))
-        assertEquals(Claim.Ready("source", pays), check(watch, from = "xbt", oversizeOpReturn = true))
+        assertEquals(ready, check(watch, from = "xbt", oversizeOpReturn = true))
     }
 
     @Test fun noSourceHexIsImpossible() {
@@ -128,13 +129,29 @@ class ClaimCheckTest {
         assertNull(claimPays(listOf(TxPays("001415", 5_000u)), 0..20, address)) // index 21
     }
 
-    private fun send(watch: ChainWatch) = runBlocking {
-        broadcastClaim("btc", "cc", watch) { TxSpends(coins, false, pays, false) }
+    @Test fun spendingOneOfThisWalletsCoinsIsNotAClaim() {
+        assertFalse(ready.spendsFrom(setOf("0014ab")))
+        assertTrue("whatever the case of the hex", ready.spendsFrom(setOf("0014aabb")))
+    }
+
+    @Test fun ownCoinsAreLookedForPastACounterThatNeverMoved() {
+        assertEquals(0..499, ownIndices(0))
+        assertEquals(0..620, ownIndices(600))
+    }
+
+    @Test fun nothingIsBroadcastWhenItSpendsThisWalletsCoins() {
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))
+        assertEquals(Claim.Impossible, send(watch, own = setOf("0014aabb")))
+        assertTrue(watch.sent.isEmpty())
+    }
+
+    private fun send(watch: ChainWatch, own: Set<String> = emptySet()) = runBlocking {
+        broadcastClaim("btc", "cc", watch, own) { TxSpends(coins, false, pays, false) }
     }
 
     @Test fun aClaimIsBroadcastOnTheOtherChain() {
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { "cc" }
-        assertEquals(Claim.Ready("source", pays), send(watch))
+        assertEquals(ready, send(watch))
         assertEquals(listOf("xbt" to "source"), watch.sent)
     }
 
@@ -157,13 +174,13 @@ class ClaimCheckTest {
     }
 
     @Test fun aRefusalCarriesTheNodesReason() {
-        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { error("bad-txns-inputs-missingorspent") }
-        val e = assertThrows(ClaimRefused::class.java) { send(watch) }
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { throw BroadcastRefused("bad-txns-inputs-missingorspent") }
+        val e = assertThrows(BroadcastRefused::class.java) { send(watch) }
         assertEquals("bad-txns-inputs-missingorspent", e.message)
     }
 
     @Test fun aRefusalBecauseSomeoneElseJustSentItIsAlreadyThere() {
-        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { it["xbt"] = "source"; error("txn-already-in-mempool") }
+        val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt")) { it["xbt"] = "source"; throw BroadcastRefused("txn-already-in-mempool") }
         assertEquals(Claim.AlreadyThere, send(watch))
     }
 

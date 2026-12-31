@@ -7,9 +7,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 
 /** One unspent output. `confirmations` is 0 while it is in the mempool. */
 data class TxOutInfo(val valueSat: Long, val scriptPubkeyHex: String, val confirmations: Long)
+
+/** The node turned a transaction down; [message] is its reason. */
+class BroadcastRefused(message: String) : IllegalStateException(message)
 
 /** What the timelock engine reads from (and sends to) the two chains. `chain` is
  *  "btc" or "xbt". */
@@ -33,7 +37,8 @@ interface ChainWatch {
     /** `[target6, max(target1, 2 × target6)]`, sat/vB. */
     suspend fun feerates(chain: String): List<Long>
 
-    /** Broadcast; returns the txid. */
+    /** Broadcast; returns the txid. Throws [BroadcastRefused] when the node turns it down; after any
+     *  other failure it may or may not have gone out. */
     suspend fun broadcast(chain: String, hex: String): String
 
     /** The median time past (unix seconds) of the chain's tip: the clock a timelock is compared with.
@@ -186,7 +191,13 @@ class EdgeChainWatch(
             .build()
         return http.send(req) { r ->
             val body = r.body?.string()?.trim().orEmpty()
-            check(r.isSuccessful) { body.ifBlank { "the $chain node rejected the transaction (${r.code})" } }
+            if (!r.isSuccessful) {
+                // The edge's own errors are {"error": "…"}; a node's are plain text.
+                val reason = runCatching { JSONObject(body) }.map { it.opt("error") as? String }.getOrDefault(body).orEmpty()
+                // Too busy, or the server or its node is down: not the node's word on the transaction.
+                if (r.code == 429 || r.code >= 500) throw IOException(reason.ifBlank { "no answer from the $chain node (${r.code})" })
+                throw BroadcastRefused(reason.ifBlank { "the $chain node rejected the transaction (${r.code})" })
+            }
             body
         }
     }
