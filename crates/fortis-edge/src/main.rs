@@ -2031,6 +2031,8 @@ fn proxy_chain(req: &mut Request, st: &State, method: &Method, path: &str, query
 
     // Enforce the service fee on broadcast: the transaction must pay at least
     // the floor to the fee address (the client adds the exact percentage output).
+    // A transaction already confirmed on the other chain is being replayed here,
+    // and is exempt (see `is_replay`).
     // A swap HTLC refund/redeem (every input a recorded swap HTLC on this
     // chain, spent with its witness script) is exempt: its commission was paid
     // when the HTLC was funded. So is opening a timelock (its funding paid).
@@ -2043,7 +2045,17 @@ fn proxy_chain(req: &mut Request, st: &State, method: &Method, path: &str, query
             };
             // Opening a timelock is exempt too: its funding paid the fee (see timelock.rs).
             let lock_spend = timelock::is_lock_spend(&tx_hex);
-            if !swap_spend && !lock_spend {
+            // Looked up only when the fee is missing, so a paid send costs nothing extra.
+            let replay = !swap_spend && !lock_spend && p.check_tx_hex(&tx_hex).is_err() && {
+                let others: Vec<&Upstream> = match chain {
+                    "xbt" => st.btc.iter().chain(&st.btc_fallbacks).collect(),
+                    _ => st.xbt.iter().collect(),
+                };
+                is_replay(&others, &tx_hex)
+            };
+            if replay {
+                Metrics::inc(&st.metrics.fee_exempt_replay);
+            } else if !swap_spend && !lock_spend {
                 match fee_gate(p, upstream, &tx_hex) {
                     FeeGate::Pays => {}
                     FeeGate::LightningExempt => Metrics::inc(&st.metrics.fee_exempt_lightning),
@@ -2487,6 +2499,27 @@ fn ln_fee_exempt(p: &pricing::Pricing, upstream: &Upstream, tx_hex: &str) -> boo
     ln_fee::exempt(&tx, &pays_fee, &mut fetch)
 }
 
+/// Whether the posted transaction is already confirmed on the other chain, whose
+/// upstreams are `others`. Only what they say counts, never what the client says.
+fn is_replay(others: &[&Upstream], tx_hex: &str) -> bool {
+    let Ok(bytes) = hex::decode(tx_hex.trim()) else { return false };
+    let Ok(tx) = bitcoin::consensus::deserialize::<bitcoin::Transaction>(&bytes) else { return false };
+    confirmed_on(others, &tx.compute_txid())
+}
+
+/// Whether one of `upstreams` reports `txid` as confirmed. A failed lookup, or any
+/// answer but a 200 saying `"confirmed": true`, is not a yes: the next one is asked.
+/// (mempool.space answers 200 `{"confirmed":false}` for a txid it has never seen.)
+fn confirmed_on(upstreams: &[&Upstream], txid: &bitcoin::Txid) -> bool {
+    let path = format!("tx/{txid}/status");
+    upstreams.iter().any(|u| {
+        u.forward(&Method::Get, &path, "", &[]).is_ok_and(|r| {
+            r.status == 200
+                && serde_json::from_slice::<serde_json::Value>(&r.body).is_ok_and(|v| v["confirmed"] == true)
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -2673,6 +2706,48 @@ mod tests {
                 "{chain}: an ordinary fee-less send is still refused"
             );
         }
+    }
+
+    // ---- the replay fee exemption ----
+
+    /// An upstream that answers every request with `code` and `body`.
+    fn fake_status(body: &'static str, code: u16) -> String {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr().to_ip().unwrap());
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code));
+            }
+        });
+        base
+    }
+
+    #[test]
+    fn only_a_transaction_confirmed_elsewhere_is_a_replay() {
+        use bitcoin::hashes::Hash;
+        let tx = fee_tx(
+            vec![spend_of(bitcoin::Txid::from_byte_array([1; 32]), vec![vec![0x30; 72], vec![0x02; 33]])],
+            vec![bitcoin::TxOut { value: bitcoin::Amount::from_sat(150_000), script_pubkey: bitcoin::ScriptBuf::new() }],
+        );
+        let tx_hex = ::hex::encode(bitcoin::consensus::serialize(&tx));
+        let asks = |base: &str, tx_hex: &str| is_replay(&[&Upstream::new(base)], tx_hex);
+        let confirmed = fake_status(r#"{"confirmed":true}"#, 200);
+
+        assert!(asks(&confirmed, &tx_hex));
+        // mempool.space answers this for a txid it has never heard of.
+        assert!(!asks(&fake_status(r#"{"confirmed":false}"#, 200), &tx_hex));
+        assert!(!asks(&fake_status("not found", 404), &tx_hex));
+        assert!(!asks(&fake_status("oops", 500), &tx_hex));
+        assert!(!asks(&fake_status(r#"{"confirmed":true}"#, 404), &tx_hex), "only a 200 counts");
+        assert!(!asks(&fake_status(r#"{"confirmed":"true"}"#, 200), &tx_hex));
+        assert!(!asks("http://127.0.0.1:9", &tx_hex));
+        assert!(!asks(&confirmed, "not hex"));
+        assert!(!asks(&confirmed, "00ff"));
+        assert!(!is_replay(&[], &tx_hex));
+
+        // An upstream that cannot say is passed over for the next one.
+        let (down, up) = (Upstream::new("http://127.0.0.1:9"), Upstream::new(&confirmed));
+        assert!(is_replay(&[&down, &up], &tx_hex));
     }
 
     // ---- chain proxy paths: no dot segments, no encoding, POST only to tx/scan ----

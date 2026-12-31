@@ -94,6 +94,13 @@ a coin within two hops of a fee-paying transaction (its change, say) can be
 spent without paying again. Our clients add the fee to ordinary sends
 regardless, so as with the percentage above only a modified client gains.
 
+**Replays are exempt.** A transaction already confirmed on one chain may be
+broadcast on the other without paying the fee. When a broadcast pays none, the
+edge computes its txid from the posted bytes and asks the other chain's upstream
+(`GET /tx/<txid>/status`; for BTC, the fallbacks too). Only a `200` answer with
+`"confirmed": true` exempts it: a failed lookup or anything else does not.
+Counted as `fortis_edge_fee_exempt_replay_total`.
+
 Failures behind the edge (an upstream, the node, the chain reader) are answered
 `502 {"error": "<what> is unavailable"}`; the detail, which names internal
 addresses, goes to the journal only.
