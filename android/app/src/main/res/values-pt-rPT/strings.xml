@@ -238,6 +238,9 @@
     <string name="claim_refused">Não reclamado. %1$s recusou o pagamento: %2$s</string>
     <string name="claim_no_answer">Sem resposta de %1$s; o pagamento pode não ter sido reclamado. Tente novamente quando tiver ligação.</string>
     <string name="claim_not_now">Não reclamado. Este pagamento não pode ser reclamado em %1$s neste momento. Tente novamente mais tarde.</string>
+    <string name="claim_why_already">Já está em %1$s</string>
+    <string name="claim_why_coins">Não pode ser reclamado: as moedas do remetente não estão disponíveis em %1$s</string>
+    <string name="claim_why_invalid">Não pode ser reclamado: este pagamento só é válido em %1$s</string>
     <string name="watch_title">Observar um endereço</string>
     <string name="watch_body">Cole uma chave pública estendida (xpub) de nível de conta. Só permite ver os endereços, o saldo e o histórico desta carteira — nunca gastar a partir dela.</string>
     <string name="action_watch">Observar</string>

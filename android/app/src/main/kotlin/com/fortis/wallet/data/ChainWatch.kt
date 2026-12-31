@@ -27,6 +27,10 @@ interface ChainWatch {
     /** The output if it exists and is unspent (a mempool spend counts as spent). */
     suspend fun txout(chain: String, txid: String, vout: Int): TxOutInfo?
 
+    /** As [txout], but throws when the server's reply does not say whether the output is spent, so that
+     *  `null` always means it is spent or not there. */
+    suspend fun txoutOrThrow(chain: String, txid: String, vout: Int): TxOutInfo? = txout(chain, txid, vout)
+
     /** The raw hex of the transaction spending the output, if any. BTC only:
      *  XBT has no spender index, so it is always `null` there. */
     suspend fun spendingTxHex(chain: String, txid: String, vout: Int): String?
@@ -100,15 +104,21 @@ class EdgeChainWatch(
     private suspend fun btcOutspend(txid: String, vout: Int): JSONObject? =
         get("/btc/tx/$txid/outspend/$vout")?.let(::JSONObject)
 
-    override suspend fun txout(chain: String, txid: String, vout: Int): TxOutInfo? = when (chain) {
+    override suspend fun txout(chain: String, txid: String, vout: Int): TxOutInfo? = txout(chain, txid, vout, strict = false)
+
+    override suspend fun txoutOrThrow(chain: String, txid: String, vout: Int): TxOutInfo? = txout(chain, txid, vout, strict = true)
+
+    private suspend fun txout(chain: String, txid: String, vout: Int, strict: Boolean): TxOutInfo? = when (chain) {
         "xbt" -> get("/xbt/txout/$txid/$vout")?.let(::JSONObject)?.let {
             TxOutInfo(it.getLong("value_sat"), it.getString("scriptpubkey_hex"), it.getLong("confirmations"))
         }
         "btc" -> {
             val tx = get("/btc/tx/$txid")?.let(::JSONObject)
             val out = tx?.optJSONArray("vout")?.optJSONObject(vout)
+            val spent = if (out == null) null else btcOutspend(txid, vout)?.opt("spent")
+            check(!strict || tx == null || spent is Boolean) { "no answer on whether $txid:$vout is spent" }
             // Only a plain "spent": false is unspent; a reply without it says nothing.
-            if (tx == null || out == null || btcOutspend(txid, vout)?.opt("spent") != false) {
+            if (tx == null || out == null || spent != false) {
                 null
             } else {
                 val status = tx.optJSONObject("status")

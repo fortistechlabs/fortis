@@ -238,6 +238,9 @@
     <string name="claim_refused">Nicht eingefordert. %1$s hat die Zahlung abgelehnt: %2$s</string>
     <string name="claim_no_answer">Keine Antwort von %1$s, die Zahlung wurde möglicherweise nicht eingefordert. Versuche es erneut, wenn du online bist.</string>
     <string name="claim_not_now">Nicht eingefordert. Diese Zahlung kann auf %1$s gerade nicht eingefordert werden. Versuche es später erneut.</string>
+    <string name="claim_why_already">Bereits auf %1$s</string>
+    <string name="claim_why_coins">Kann nicht eingefordert werden: Die Coins des Absenders sind auf %1$s nicht verfügbar</string>
+    <string name="claim_why_invalid">Kann nicht eingefordert werden: Diese Zahlung ist nur auf %1$s gültig</string>
     <string name="watch_title">Adresse beobachten</string>
     <string name="watch_body">Füge einen erweiterten öffentlichen Schlüssel (xpub) auf Kontoebene ein. Damit sind nur die Adressen, das Guthaben und der Verlauf dieser Wallet sichtbar – ausgeben lässt sich damit nie etwas.</string>
     <string name="action_watch">Beobachten</string>

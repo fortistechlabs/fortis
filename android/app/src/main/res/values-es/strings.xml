@@ -238,6 +238,9 @@
     <string name="claim_refused">No reclamado. %1$s ha rechazado el pago: %2$s</string>
     <string name="claim_no_answer">Sin respuesta de %1$s; puede que el pago no se haya reclamado. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="claim_not_now">No reclamado. Este pago no se puede reclamar en %1$s en este momento. Inténtalo de nuevo más tarde.</string>
+    <string name="claim_why_already">Ya está en %1$s</string>
+    <string name="claim_why_coins">No se puede reclamar: las monedas del remitente no están disponibles en %1$s</string>
+    <string name="claim_why_invalid">No se puede reclamar: este pago solo es válido en %1$s</string>
     <string name="watch_title">Vigilar una dirección</string>
     <string name="watch_body">Pega una clave pública extendida (xpub) de nivel de cuenta. Solo permite ver las direcciones, el saldo y el historial de este monedero; nunca permite gastar de él.</string>
     <string name="action_watch">Vigilar</string>

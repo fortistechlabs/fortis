@@ -237,6 +237,9 @@
     <string name="claim_refused">未領取。%1$s 拒絕了這筆付款：%2$s</string>
     <string name="claim_no_answer">%1$s 沒有回應，領取可能未成功。請連上網路後再試。</string>
     <string name="claim_not_now">未領取。目前無法在 %1$s 上領取這筆付款。請稍後再試。</string>
+    <string name="claim_why_already">已在 %1$s 上</string>
+    <string name="claim_why_coins">無法領取：付款人的幣在 %1$s 上無法使用</string>
+    <string name="claim_why_invalid">無法領取：這筆付款僅在 %1$s 上有效</string>
     <string name="watch_title">觀察地址</string>
     <string name="watch_body">貼上帳戶層級的延伸公鑰（xpub）。它只能查看這個錢包的地址、餘額和紀錄——永遠無法從中花費。</string>
     <string name="action_watch">觀察</string>

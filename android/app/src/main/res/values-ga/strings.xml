@@ -131,6 +131,9 @@
     <string name="claim_refused">Níor éilíodh. Dhiúltaigh %1$s don íocaíocht: %2$s</string>
     <string name="claim_no_answer">Níl freagra ó %1$s, mar sin b’fhéidir nár éilíodh an íocaíocht. Triail arís nuair a bheidh tú ar líne.</string>
     <string name="claim_not_now">Níor éilíodh. Ní féidir an íocaíocht seo a éileamh ar %1$s faoi láthair. Triail arís níos déanaí.</string>
+    <string name="claim_why_already">Ar %1$s cheana</string>
+    <string name="claim_why_coins">Ní féidir é a éileamh: níl boinn an tseoltóra ar fáil ar %1$s</string>
+    <string name="claim_why_invalid">Ní féidir é a éileamh: níl an íocaíocht seo bailí ach ar %1$s</string>
 
     <!-- watch-only -->
     <string name="watch_title">Déan faire ar sheoladh</string>

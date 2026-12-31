@@ -29,6 +29,9 @@ The button shows only when all hold:
    OP_RETURN over the XBT limit.
 
 A lookup that fails or is unanswered hides the button; it never counts as "unspent".
+A checked receipt with no button says why in a short line (already on the other chain, the sender's coins
+aren't available there, or the payment is only valid on this chain); a failed lookup, or a payment held
+back only because it spends the user's own coins, shows no line.
 The node has the last word: a refused broadcast is reported with its reason.
 
 ## Server

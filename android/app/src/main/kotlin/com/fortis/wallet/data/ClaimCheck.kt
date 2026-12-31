@@ -18,7 +18,17 @@ sealed interface Claim {
     /** The other chain already has it. */
     object AlreadyThere : Claim
 
-    object Impossible : Claim
+    /** It can't: [reason] is why, or null when there is none to show (it spends the user's own coins, or
+     *  its bytes were not found). */
+    data class Impossible(val reason: Reason? = null) : Claim
+
+    enum class Reason {
+        /** A coin it spends is not on the other chain, or is spent there. */
+        CoinsMissing,
+
+        /** The other chain does not accept its signatures or its OP_RETURN. */
+        InvalidThere,
+    }
 }
 
 /** A claim can't be made right now, and nothing was sent: it may work later. */
@@ -39,11 +49,13 @@ suspend fun checkClaim(from: String, txid: String, watch: ChainWatch, spends: (S
         else -> error("unknown chain $from")
     }
     if (watch.txHex(to, txid) != null) return Claim.AlreadyThere
-    val hex = watch.txHex(from, txid) ?: return Claim.Impossible
+    val hex = watch.txHex(from, txid) ?: return Claim.Impossible()
     val tx = spends(hex)
     // BTC can't verify a unified signature; XBT refuses a long OP_RETURN.
-    if (if (to == "btc") tx.unified else tx.oversizeOpReturn) return Claim.Impossible
-    val spent = tx.inputs.map { watch.txout(to, it.txid, it.vout.toInt()) ?: return Claim.Impossible }
+    if (if (to == "btc") tx.unified else tx.oversizeOpReturn) return Claim.Impossible(Claim.Reason.InvalidThere)
+    val spent = tx.inputs.map {
+        watch.txoutOrThrow(to, it.txid, it.vout.toInt()) ?: return Claim.Impossible(Claim.Reason.CoinsMissing)
+    }
     return Claim.Ready(hex, tx.outputs, spent.map { it.scriptPubkeyHex })
 }
 
@@ -112,7 +124,7 @@ suspend fun broadcastClaim(
 ): Claim {
     val claim = checkClaim(from, txid, watch, spends)
     if (claim !is Claim.Ready) return claim
-    if (claim.spendsFrom(own)) return Claim.Impossible
+    if (claim.spendsFrom(own)) return Claim.Impossible()
     val to = if (from == "btc") "xbt" else "btc"
     try {
         watch.broadcast(to, claim.rawHex)

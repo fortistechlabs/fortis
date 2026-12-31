@@ -2309,7 +2309,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 var claim = checkClaim(c.chain, txid, fortis.chainWatch) { uniffi.wallet_ffi.txSpends(it) }
                 // It also spends the user's coins (from another wallet, or a payjoin): not only a receipt.
-                if (claim is Claim.Ready && claim.spendsFrom(ownScripts())) claim = Claim.Impossible
+                if (claim is Claim.Ready && claim.spendsFrom(ownScripts())) claim = Claim.Impossible()
                 val pays = (claim as? Claim.Ready)?.let {
                     withContext(Dispatchers.Default) {
                         claimPays(it.outputs, ownIndices(c.nextReceive)) { i ->

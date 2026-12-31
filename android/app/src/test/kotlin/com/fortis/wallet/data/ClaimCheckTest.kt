@@ -15,6 +15,9 @@ import uniffi.wallet_ffi.TxSpends
 class ClaimCheckTest {
     private val coins = listOf(SpentCoin("aa", 0u), SpentCoin("bb", 1u))
     private val pays = listOf(TxPays("0014ab", 5_000u))
+    private val coinsMissing = Claim.Impossible(Claim.Reason.CoinsMissing)
+    private val invalidThere = Claim.Impossible(Claim.Reason.InvalidThere)
+    private val unexplained = Claim.Impossible()
     private val ready = Claim.Ready("source", pays, listOf("0014AAaa", "0014AAbb"))
 
     /** A chain per name: `hex` holds the transactions it has, `unspent` its unspent outputs. */
@@ -67,17 +70,17 @@ class ClaimCheckTest {
 
     @Test fun oneOfTwoInputsMissingIsImpossible() {
         val watch = FakeChain(mapOf("btc" to "source"), setOf("xbt" to coins[0]))
-        assertEquals(Claim.Impossible, check(watch))
+        assertEquals(coinsMissing, check(watch))
     }
 
     @Test fun aUnifiedXbtTransactionCannotGoToBtc() {
         val watch = FakeChain(mapOf("xbt" to "source"), unspentOn("btc"))
-        assertEquals(Claim.Impossible, check(watch, from = "xbt", unified = true))
+        assertEquals(invalidThere, check(watch, from = "xbt", unified = true))
     }
 
     @Test fun anOversizeOpReturnCannotGoToXbt() {
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))
-        assertEquals(Claim.Impossible, check(watch, oversizeOpReturn = true))
+        assertEquals(invalidThere, check(watch, oversizeOpReturn = true))
     }
 
     @Test fun anOversizeOpReturnCanGoToBtc() {
@@ -85,8 +88,21 @@ class ClaimCheckTest {
         assertEquals(ready, check(watch, from = "xbt", oversizeOpReturn = true))
     }
 
-    @Test fun noSourceHexIsImpossible() {
-        assertEquals(Claim.Impossible, check(FakeChain(emptyMap(), unspentOn("xbt"))))
+    @Test fun noSourceHexIsImpossibleWithNoReasonGiven() {
+        assertEquals(unexplained, check(FakeChain(emptyMap(), unspentOn("xbt"))))
+    }
+
+    @Test fun invalidBytesAreTheReasonWhateverTheCoins() {
+        val watch = FakeChain(mapOf("btc" to "source"), emptySet())
+        assertEquals(invalidThere, check(watch, oversizeOpReturn = true))
+    }
+
+    @Test fun aReplyThatDoesNotSayIsNotAMissingCoin() {
+        // txout reads such a reply as no coin; only the strict lookup tells the two apart.
+        val watch = object : ChainWatch by FakeChain(mapOf("btc" to "source"), emptySet()) {
+            override suspend fun txoutOrThrow(chain: String, txid: String, vout: Int): TxOutInfo? = error("no answer")
+        }
+        assertThrows(IllegalStateException::class.java) { check(watch) }
     }
 
     @Test fun aFailedLookupThrows() {
@@ -141,7 +157,7 @@ class ClaimCheckTest {
 
     @Test fun nothingIsBroadcastWhenItSpendsThisWalletsCoins() {
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))
-        assertEquals(Claim.Impossible, send(watch, own = setOf("0014aabb")))
+        assertEquals(unexplained, send(watch, own = setOf("0014aabb")))
         assertTrue(watch.sent.isEmpty())
     }
 
@@ -163,7 +179,7 @@ class ClaimCheckTest {
 
     @Test fun nothingIsBroadcastWhenACoinHasGone() {
         val watch = FakeChain(mapOf("btc" to "source"), setOf("xbt" to coins[0]))
-        assertEquals(Claim.Impossible, send(watch))
+        assertEquals(coinsMissing, send(watch))
         assertTrue(watch.sent.isEmpty())
     }
 
@@ -224,7 +240,7 @@ class ClaimCheckTest {
         // A payment from the second wallet, received by the first.
         val watch = FakeChain(mapOf("btc" to "source"), unspentOn("xbt"))
         val fromAnother = ownScripts(wallets) { w, _, _ -> if (w.id == "b") setOf("0014AAbb") else emptySet() }
-        assertEquals(Claim.Impossible, broadcastClaim("btc", "cc", watch, fromAnother) { TxSpends(coins, false, pays, false) })
+        assertEquals(unexplained, broadcastClaim("btc", "cc", watch, fromAnother) { TxSpends(coins, false, pays, false) })
         assertTrue(watch.sent.isEmpty())
     }
 

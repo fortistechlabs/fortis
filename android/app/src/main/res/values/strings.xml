@@ -130,6 +130,9 @@
     <string name="claim_refused">Not claimed. %1$s refused the payment: %2$s</string>
     <string name="claim_no_answer">No answer from %1$s, so the claim may not have gone through. Try again when you are online.</string>
     <string name="claim_not_now">Not claimed. This payment can’t be claimed on %1$s right now. Try again later.</string>
+    <string name="claim_why_already">Already on %1$s</string>
+    <string name="claim_why_coins">Can’t be claimed: the sender’s coins aren’t available on %1$s</string>
+    <string name="claim_why_invalid">Can’t be claimed: this payment is only valid on %1$s</string>
 
     <!-- watch-only -->
     <string name="watch_title">Watch an address</string>

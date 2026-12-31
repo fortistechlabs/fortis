@@ -1743,6 +1743,17 @@ internal fun HistoryList(
                     Text(stringResource(R.string.claim_on, otherUnit), color = Fx.signal)
                 }
             }
+            // Checked, and no button: say why, when the check found out.
+            val whyNot = when (val claim = if (h.id in claimable) vm.claims[h.id] else null) {
+                is Claim.AlreadyThere -> stringResource(R.string.claim_why_already, otherUnit)
+                is Claim.Impossible -> when (claim.reason) {
+                    Claim.Reason.CoinsMissing -> stringResource(R.string.claim_why_coins, otherUnit)
+                    Claim.Reason.InvalidThere -> stringResource(R.string.claim_why_invalid, if (chain == "btc") "BTC" else "XBT")
+                    null -> null
+                }
+                is Claim.Ready, null -> null
+            }
+            whyNot?.let { Text(it, style = FxType.meta) }
             }
         }
         Text(

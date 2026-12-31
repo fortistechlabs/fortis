@@ -238,6 +238,9 @@
     <string name="claim_refused">Non réclamé. %1$s a refusé le paiement : %2$s</string>
     <string name="claim_no_answer">Pas de réponse de %1$s : le paiement n’a peut-être pas été réclamé. Réessayez une fois connecté.</string>
     <string name="claim_not_now">Non réclamé. Ce paiement ne peut pas être réclamé sur %1$s pour le moment. Réessayez plus tard.</string>
+    <string name="claim_why_already">Déjà sur %1$s</string>
+    <string name="claim_why_coins">Impossible à réclamer : les pièces de l’expéditeur ne sont pas disponibles sur %1$s</string>
+    <string name="claim_why_invalid">Impossible à réclamer : ce paiement n’est valable que sur %1$s</string>
     <string name="watch_title">Surveiller une adresse</string>
     <string name="watch_body">Collez une clé publique étendue (xpub) de niveau compte. Elle permet seulement de voir les adresses, le solde et l’historique de ce portefeuille — jamais d’en dépenser les fonds.</string>
     <string name="action_watch">Surveiller</string>
